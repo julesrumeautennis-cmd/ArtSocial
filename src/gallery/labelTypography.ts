@@ -26,13 +26,11 @@ export function labelParagraphs(text: string): Paragraph[] {
 }
 
 let fontLoad: Promise<unknown> | undefined
-export function labelFontsReady() {
-  if (!fontLoad) fontLoad = Promise.allSettled([
-    document.fonts.load('400 20px "Instrument Serif"'),
-    document.fonts.load('400 16px "DM Sans"'),
-    document.fonts.load('550 16px "DM Sans"'),
-  ])
-  return fontLoad
+const fontStyles = ['400 20px "Instrument Serif"', '400 16px "DM Sans"', '550 16px "DM Sans"']
+export function refreshLabelFonts(repaint: () => void) {
+  if (fontStyles.every(style => document.fonts.check(style))) return
+  fontLoad ??= Promise.allSettled(fontStyles.map(style => document.fonts.load(style)))
+  void fontLoad.then(repaint)
 }
 
 export function sizeLabelCanvas(canvas: HTMLCanvasElement, width: number, height: number, limit = 1200) {
@@ -42,21 +40,36 @@ export function sizeLabelCanvas(canvas: HTMLCanvasElement, width: number, height
   canvas.height = Math.max(1, Math.round(pixels * height / longest))
 }
 
-// Preserve whitespace and grapheme clusters when an unbroken string needs to wrap.
-function wrap(ctx: CanvasRenderingContext2D, tokens: string[], width: number) {
+function breaks(text: string, segmenter: Intl.Segmenter | undefined, fallback: RegExp) {
+  return segmenter ? Array.from(segmenter.segment(text), part => part.index + part.segment.length)
+    : Array.from(text.matchAll(fallback), match => match.index + match[0].length)
+}
+
+// Measure complete shaped lines. Searching break positions avoids measuring
+// thousands of successively longer prefixes for a single unbroken word.
+function wrap(ctx: CanvasRenderingContext2D, text: string, wordEnds: number[], glyphEnds: number[], width: number) {
+  if (!text || ctx.measureText(text).width <= width) return [text]
   const lines: string[] = []
-  let line = ''
-  for (const token of tokens) {
-    if (ctx.measureText(line + token).width <= width) { line += token; continue }
-    if (line) { lines.push(line); line = '' }
-    if (ctx.measureText(token).width <= width) { line = token; continue }
-    const symbols = graphemes ? Array.from(graphemes.segment(token), part => part.segment) : [...token]
-    for (const symbol of symbols) {
-      if (line && ctx.measureText(line + symbol).width > width) { lines.push(line); line = '' }
-      line += symbol
+  let start = 0, word = 0, glyph = 0
+  function lastFit(ends: number[], first: number) {
+    let low = first, high = ends.length
+    while (low < high) {
+      const mid = (low + high) >>> 1
+      if (ctx.measureText(text.slice(start, ends[mid])).width <= width) low = mid + 1
+      else high = mid
     }
+    return low === first ? 0 : ends[low - 1]
   }
-  lines.push(line)
+  while (start < text.length) {
+    while (wordEnds[word] <= start) word++
+    let end = lastFit(wordEnds, word)
+    if (!end) {
+      while (glyphEnds[glyph] <= start) glyph++
+      end = lastFit(glyphEnds, glyph) || glyphEnds[glyph]
+    }
+    lines.push(text.slice(start, end))
+    start = end
+  }
   return lines
 }
 
@@ -68,7 +81,8 @@ export function paintLabelInk(canvas: HTMLCanvasElement, text: string) {
   const mx = Math.min(width * .078, height * .15), my = Math.min(height * .12, width * .085)
   const innerWidth = width - 2 * mx, innerHeight = height - 2 * my
   const paragraphs = labelParagraphs(text).map(p => ({
-    ...p, tokens: words ? Array.from(words.segment(p.text), part => part.segment) : p.text.match(/\s+|\S+/gu) || [],
+    ...p, wordEnds: breaks(p.text, words, /\s+|\S+/gu),
+    glyphEnds: breaks(p.text, graphemes, /\p{Regional_Indicator}{2}|.\p{Mark}*(?:\p{Emoji_Modifier}|\u200d.\p{Mark}*)*/gu),
   }))
   function typeset(bodySize: number) {
     let total = 0, widest = 0
@@ -78,7 +92,7 @@ export function paintLabelInk(canvas: HTMLCanvasElement, text: string) {
       const font = fonts[p.role].replace('SIZE', size.toFixed(5))
       ctx.font = font
       ctx.direction = p.direction
-      for (const line of wrap(ctx, p.tokens, innerWidth)) {
+      for (const line of wrap(ctx, p.text, p.wordEnds, p.glyphEnds, innerWidth)) {
         widest = Math.max(widest, ctx.measureText(line).width)
         lines.push({ text: line, font, direction: p.direction, y: total + size * .88 })
         total += line ? size * 1.28 : bodySize * .82

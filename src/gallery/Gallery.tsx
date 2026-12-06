@@ -5,7 +5,7 @@ import { GALLERY_PASSAGES, intersectsPassage, placementSize, surfaceSize } from 
 import { galleryEngine, type RuntimeProps } from './engine'
 import { installationGestures } from './installation'
 import { chambers, closedPassages } from './museumPlan'
-import { hasLabelText, labelFontsReady, paintLabelInk, sizeLabelCanvas } from './labelTypography'
+import { hasLabelText, paintLabelInk, refreshLabelFonts, sizeLabelCanvas } from './labelTypography'
 import './gallery.css'
 
 const surfaceLabel = (surface: Surface) => surface === 'floor' ? 'Floor' : surface[0].toUpperCase() + surface.slice(1) + ' wall'
@@ -24,7 +24,7 @@ function FlatPlaque({ text, width, height }: { text: string; width: number; heig
     sizeLabelCanvas(canvas, width / 100, height / 100, 480)
     paintLabelInk(canvas, text)
     let mounted = true
-    void labelFontsReady().then(() => { if (mounted) paintLabelInk(canvas, text) })
+    refreshLabelFonts(() => { if (mounted) paintLabelInk(canvas, text) })
     return () => { mounted = false }
   }, [width, height, text])
   return <span className="ag-flat-plaque" aria-hidden="true" style={{ aspectRatio: width / height }}><canvas ref={ref}/></span>

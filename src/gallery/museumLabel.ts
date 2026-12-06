@@ -2,7 +2,7 @@ import * as THREE from 'three'
 import { GALLERY_PASSAGES, LABEL_DEPTH_CM } from '../core/layout'
 import type { Surface } from '../core/types'
 import { Faces, tint, type V3 } from './museumGeometry'
-import { labelFontsReady, paintLabelInk, sizeLabelCanvas } from './labelTypography'
+import { paintLabelInk, refreshLabelFonts, sizeLabelCanvas } from './labelTypography'
 import { H, plasterZ } from './space'
 
 interface InkOptions {
@@ -90,7 +90,7 @@ export function museumLabel(text: string, width: number, height: number, surface
   const ink = new THREE.CanvasTexture(canvas)
   ink.anisotropy = options.anisotropy ?? 1
   ink.minFilter = THREE.LinearMipmapLinearFilter
-  void labelFontsReady().then(() => {
+  refreshLabelFonts(() => {
     if (!options.alive()) return
     paintLabelInk(canvas, text)
     ink.needsUpdate = true
