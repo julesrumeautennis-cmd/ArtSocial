@@ -1,12 +1,15 @@
 export type Medium = 'painting' | 'photograph' | 'sculpture'
 export type Wall = 'north' | 'east' | 'south' | 'west'
 export type Surface = Wall | 'floor'
+export type RoomVersion = 'dulwich'
 
 export interface Artwork {
   id: string
   title: string
   medium: Medium
   image: string
+  /** Oriented pixel width divided by height. Older works can read this from the original. */
+  imageAspect?: number
   width: number
   height: number
   depth?: number
@@ -31,6 +34,7 @@ export interface Placement {
 
 export interface Exhibition {
   id: string
+  roomVersion?: RoomVersion
   title: string
   artist: string
   artistProfile?: Profile
@@ -55,13 +59,14 @@ export interface Profile {
 
 export interface GalleryProps {
   mode: 'overview' | 'wall' | 'floor' | 'visit' | 'storage'
+  roomVersion?: RoomVersion
   artworks: Artwork[]
   placements: Placement[]
   wall?: Wall
   activeArtworkId?: string
   drawLabel?: boolean
   onSurfaceSelect?: (surface: Surface) => void
-  onPick?: (artworkId: string) => void
+  onPick?: (itemId: string) => void
   onPlace?: (surface: Surface, x: number, y: number, itemId?: string) => void
   onDrawLabel?: (surface: Surface, start: [number, number], end: [number, number]) => void
 }

@@ -1,3 +1,4 @@
+import { formatCentimetres } from '../core/artwork-size'
 import { useEffect, useRef, useState } from 'react'
 import { ArrowLeft, ArrowRight, ArrowUpRight, BookOpen, ChevronLeft, ChevronRight, Hand, Link2, UserRound, X } from 'lucide-react'
 import type { Artwork, Profile, VisitProps } from '../core/types'
@@ -15,7 +16,7 @@ function ArtRecord({ art, artist, onBack }: { art: Artwork, artist: string, onBa
     </div>
     <div className="ag-record-copy"><button className="ag-text-button" onClick={onBack}><ArrowLeft size={15}/> Works</button>
       <p className="ag-author">{artist}</p><h2>{art.title}</h2>
-      <p className="ag-facts">{art.texture || art.medium}<br/>{[art.width, art.height, ...(art.depth ? [art.depth] : [])].join(' × ')} cm</p>
+      <p className="ag-facts">{art.texture || art.medium}<br/>{[art.width, art.height, ...(art.depth ? [art.depth] : [])].map(formatCentimetres).join(' × ')} cm</p>
       {art.description && <p className="ag-description">{art.description}</p>}
       {art.medium === 'sculpture' && !art.model && <p className="ag-facts">Where the outline can be isolated, the gallery estimates a volume from the supplied views. Grey surfaces represent unphotographed angles.{!art.depth && ' Depth is unspecified.'}</p>}
       {url && <a className="ag-text-button ag-original" href={url} target="_blank" rel="noreferrer">Open original image <ArrowUpRight size={15}/></a>}
@@ -75,7 +76,7 @@ export default function Visit({ exhibition, onExit, onEnter }: VisitProps) {
   }
   function pick(workId: string) { setId(workId); setPanel('work') }
   return <main className={'ag-visit' + (entered ? ' ag-entered' : '')} ref={scene}>
-    <GalleryScene mode="visit" artworks={exhibition.artworks} placements={exhibition.placements} intro={!entered} paused={!entered || open} onPick={pick}/>
+    <GalleryScene mode="visit" roomVersion={exhibition.roomVersion} artworks={exhibition.artworks} placements={exhibition.placements} intro={!entered} paused={!entered || open} onPick={pick}/>
     <div className="ag-topbar">
       <button className="ag-pill" onClick={onExit}><ArrowLeft size={17}/> Exit exhibition</button>
       <div className="ag-header-actions">

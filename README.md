@@ -2,7 +2,7 @@
 
 A web gallery for students to hang and share work at its physical scale. The English-language prototype includes an artist studio, a white artwork reserve, a single navigable exhibition room, public exhibition links and a discovery dashboard. The public visit works on desktop and touch devices. Creating and installing a show takes place on a computer.
 
-![The actual visitor introduction, with the installed works visible through glass](docs/preview.webp)
+![The visitor’s view across the parquet towards Monet’s paintings, the roof lantern and the next gallery](docs/preview.webp)
 
 ## Run locally
 
@@ -20,9 +20,11 @@ npm run build
 npm start
 ```
 
-The production server defaults to port 4173. Its SQLite store under `.art-social/` contains media, published manifests and visitor counts. Drafts, portfolio settings and edit rights live in the originating browser. Republishing changes the existing visitor link. The public catalogue carries installed works.
+The production server defaults to port 4173. Its SQLite store under `.art-social/` contains media, published manifests and visitor counts. Drafts, portfolio settings and edit rights live in the originating browser. Republishing updates the show at the same visitor link. The public catalogue carries installed works.
 
 ## Fidelity
+
+Photos and paintings start with a 70 cm long side. Change either dimension to resize the whole frame proportionally. Drag works from the library onto a wall, then drag them directly on the wall to adjust the hang. Open **Text** to add a label or **Position** for precise coordinates. The exhibition room follows the axial plan of the Dulwich Picture Gallery. [Architect’s drawing](https://collections.soane.org/ARC15718)
 
 Paintings and photographs use the original upload as the colour image with a measured support and a finish chosen from the medium. A sculpture can use an embedded GLB, a plain-background front view and an optional side view. Photo-derived volumes estimate hidden geometry. The artist can inspect the result in storage before installing it.
 

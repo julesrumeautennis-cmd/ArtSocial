@@ -15,6 +15,10 @@ Start with src/core/types.ts and docs/architecture.md. The room is 1200 × 850 �
 
 Keep the original artwork accessible. Attribute any introduced visual material in its asset directory. Preserve students’ uploaded pixels and private drafts. Distinguish a measured work, a photo-derived approximation and a supplied or reconstructed mesh in the UI.
 
+Use src/core/artwork-size.ts for the proposed 70 cm long side and aspect-linked resizing of flat works. Forward the exhibition’s roomVersion to the surface validator and gallery views. New exhibitions use the Dulwich openings in src/core/layout.ts. Unversioned hangings retain their original coordinates.
+
+Matterport museum tours are the visual reference for the default room. Give architectural realism passes maximum reasoning effort. Judge glazing, shadows and material scale from visitor eye height, close to a window and while moving sideways, including in a landscape phone viewport.
+
 ## Working together
 
 Use a codex/ test branch for deliveries. In a shared checkout only the coordinator switches branches, stages other domains, pushes, and merges. Propose shared contract changes to the coordinator before editing another module. A specialist can complete an independent fix on an isolated checkout when the coordinator arranges it. Keep secret keys and local databases outside Git.

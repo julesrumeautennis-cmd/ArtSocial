@@ -1,10 +1,12 @@
 import * as THREE from 'three'
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js'
-import { type GalleryProps, type Surface, type Wall, WALLS, ITEM_MIME } from '../core/types'
+import { type GalleryProps, type Surface } from '../core/types'
 import { buildRoom, lightRoom } from './architecture'
 import { D, W, H, disposeObject, surfaceCoordinates, surfacePoint, surfaceWidth, wallAngle } from './space'
 import { buildWorks } from './works'
-import { dropPreview, hidePreview, showPreview } from './dropPreview'
+import { installationGestures } from './installation'
+import { closedPassages, walkable } from './museumPlan'
+import { captureGlazing } from './museumGlass'
 
 export interface RuntimeProps extends GalleryProps {
   paused?: boolean
@@ -18,7 +20,6 @@ interface Feedback {
   study: (message: string) => void
   lost: () => void
 }
-type XY = [number, number]
 const keys = ['KeyW', 'KeyA', 'KeyS', 'KeyD', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight']
 const workId = (hit?: THREE.Intersection) => {
   let object = hit?.object
@@ -36,7 +37,7 @@ export function galleryEngine(canvas: HTMLCanvasElement, rectangle: HTMLDivEleme
   const scene = new THREE.Scene()
   scene.background = new THREE.Color(storage ? 0xfbfaf8 : overview ? 0xe8e6df : elevation ? 0xe3e1db : 0xefece3)
   const perspective = visit || storage
-  const camera = perspective ? new THREE.PerspectiveCamera(visit ? 59 : 42, 1, .025, 150) : new THREE.OrthographicCamera(-8, 8, 5, -5, .01, 150)
+  const camera = perspective ? new THREE.PerspectiveCamera(visit ? 63 : 42, 1, .025, 150) : new THREE.OrthographicCamera(-8, 8, 5, -5, .01, 150)
   camera.rotation.order = 'YXZ'
   renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, matchMedia('(pointer: coarse)').matches ? 1.5 : 1.8))
   renderer.outputColorSpace = THREE.SRGBColorSpace
@@ -48,14 +49,16 @@ export function galleryEngine(canvas: HTMLCanvasElement, rectangle: HTMLDivEleme
   const pressed = new Set<string>()
   let group = new THREE.Group()
   let colliders: THREE.Box3[] = []
+  let glazingDirty = true
   const manager = new THREE.LoadingManager()
   manager.onStart = () => { if (!disposed) feedback.loading(true) }
-  manager.onLoad = () => { if (!disposed) { feedback.loading(false); invalidate() } }
+  manager.onLoad = () => { if (!disposed) { glazingDirty = true; feedback.loading(false); invalidate() } }
   manager.onError = url => {
-    if (!disposed && /gallery\/floor-(?:normal|color)\.webp$/.test(url)) feedback.error('The gallery floor material could not be loaded.')
+    if (!disposed && /\/gallery\/[^/]+\.webp$/.test(url)) feedback.error('A gallery surface texture could not be loaded.')
   }
   lightRoom(scene)
-  const { surfaces, walls } = buildRoom(scene, { mode, wall, manager })
+  const closed = closedPassages(latest())
+  const { surfaces, walls, barriers, cutawayWalls, probes } = buildRoom(scene, { mode, wall, manager, closed })
   scene.add(group)
   let orbit: OrbitControls | undefined
   if (overview || storage) {
@@ -66,8 +69,8 @@ export function galleryEngine(canvas: HTMLCanvasElement, rectangle: HTMLDivEleme
     orbit.maxPolarAngle = overview ? Math.PI / 2.5 : Math.PI - .08
     orbit.minPolarAngle = .1
     if (overview) {
-      camera.position.set(13, 12, 16)
-      orbit.target.set(0, H * .43, 0)
+      camera.position.set(20, 19, 25)
+      orbit.target.set(0, H * .25, .8)
       orbit.minZoom = .68
       orbit.maxZoom = 4
     } else {
@@ -108,30 +111,39 @@ export function galleryEngine(canvas: HTMLCanvasElement, rectangle: HTMLDivEleme
   }
   function initialCamera() {
     if (!visit) return
-    const placed = latest().placements.filter(p => p.artworkId)
-    const busiest = latest().wall || [...WALLS].sort((a,b) => placed.filter(p => p.surface === b).length - placed.filter(p => p.surface === a).length)[0] as Wall
-    const onWall = placed.filter(p => p.surface === busiest)
-    const at = onWall.length ? onWall.reduce((sum,p) => sum + p.x, 0) / onWall.length : surfaceWidth(busiest) * 50
-    const point = surfacePoint(busiest, at, 155)
-    if (!latest().wall && !onWall.length && placed[0]?.surface === 'floor') {
-      point.copy(surfacePoint('floor', placed[0].x, placed[0].y, 1.1))
-    }
-    const hasWall = onWall.length > 0
-    const side = latest().wall ? -1 : placed.some(p => p.surface === WALLS[(WALLS.indexOf(busiest) + 1) % 4]) ? -1 : 1
-    const offset = new THREE.Vector3(side * (hasWall ? 3.7 : 2.5), .18, hasWall ? 5.15 : 4.45).applyAxisAngle(new THREE.Vector3(0, 1, 0), wallAngle[busiest])
-    finish.copy(point).add(offset)
-    start.copy(finish).add(new THREE.Vector3(side * 1.10, .12, 1.55).applyAxisAngle(new THREE.Vector3(0,1,0), wallAngle[busiest]))
-    for (const v of [start, finish]) {
-      v.x = THREE.MathUtils.clamp(v.x, -W / 2 + .32, W / 2 - .32)
-      v.z = THREE.MathUtils.clamp(v.z, -D / 2 + .32, D / 2 - .32)
+    const props = latest()
+    const placed = props.placements.filter(p => p.artworkId)
+    const look = new THREE.Vector3()
+    const focusedWall = props.wall || (placed.length === 1 && placed[0].surface !== 'floor' ? placed[0].surface : undefined)
+    if (focusedWall) {
+      const onWall = placed.filter(p => p.surface === focusedWall)
+      const at = onWall.length ? onWall.reduce((sum, p) => sum + p.x, 0) / onWall.length : surfaceWidth(focusedWall) * 50
+      look.copy(surfacePoint(focusedWall, at, onWall[0]?.y ?? 155))
+      const up = new THREE.Vector3(0, 1, 0)
+      finish.copy(look).add(new THREE.Vector3(-1.2, 0, 3.9).applyAxisAngle(up, wallAngle[focusedWall]))
+      start.copy(finish).add(new THREE.Vector3(-.4, 0, .9).applyAxisAngle(up, wallAngle[focusedWall]))
+      for (const point of [start, finish]) {
+        point.x = THREE.MathUtils.clamp(point.x, -W / 2 + .3, W / 2 - .3)
+        point.z = THREE.MathUtils.clamp(point.z, -D / 2 + .3, D / 2 - .3)
+        point.y = 1.62
+      }
+    } else if (closed.has('east') && closed.has('west') && !closed.has('south')) {
+      start.set(0, 1.62, D / 2 + 1.72)
+      finish.set(0, 1.62, D / 2 + .53)
+      look.set(0, 2.14, -D / 2)
+    } else {
+      // The lengthwise sightline passes through one arch to the window of
+      // the next pavilion, with the main hanging wall in the near field.
+      const faceWest = closed.has('east') || (!closed.has('west') && placed.some(p => p.surface === 'west') && !placed.some(p => p.surface === 'east'))
+      const direction = faceWest ? -1 : 1
+      const side = placed.filter(p => p.surface === 'south').length > placed.filter(p => p.surface === 'north').length ? -1 : 1
+      start.set(-direction * 5.53, 1.62, side * 1.57)
+      finish.set(-direction * 4.74, 1.62, side * 1.76)
+      const portrait = canvas.clientWidth < canvas.clientHeight
+      look.set(direction * 3.75, 2, -side * (portrait ? .52 : 2.72))
+      if (placed.length === 1 && placed[0].surface === 'floor') look.copy(surfacePoint('floor', placed[0].x, placed[0].y, 1.12))
     }
     camera.position.copy(latest().intro ? start : finish)
-    const look = point.clone()
-    if (hasWall && !latest().wall) {
-      const wide = canvas.clientWidth > canvas.clientHeight
-      const glimpse = new THREE.Vector3(-side * (wide ? 1.55 : .25), .05, wide ? .62 : .15).applyAxisAngle(new THREE.Vector3(0,1,0), wallAngle[busiest])
-      look.add(glimpse)
-    }
     camera.lookAt(look)
     yaw = camera.rotation.y
     pitch = camera.rotation.x
@@ -144,7 +156,7 @@ export function galleryEngine(canvas: HTMLCanvasElement, rectangle: HTMLDivEleme
     const aspect = width / height
     if (camera instanceof THREE.PerspectiveCamera) { camera.aspect = aspect; frameStorage() }
     else {
-      const span = overview ? Math.max(13.4, 17.6 / aspect) : Math.max((mode === 'floor' ? D : H) * 1.18, surfaceWidth(activeSurface) * 1.1 / aspect)
+      const span = overview ? Math.max(17.6, 28 / aspect) : Math.max((mode === 'floor' ? D : H) * 1.18, surfaceWidth(activeSurface) * 1.1 / aspect)
       camera.left = -span * aspect / 2; camera.right = span * aspect / 2
       camera.top = span / 2; camera.bottom = -span / 2
     }
@@ -156,10 +168,9 @@ export function galleryEngine(canvas: HTMLCanvasElement, rectangle: HTMLDivEleme
   const view = new THREE.Vector3()
   function cutaway() {
     if (!overview) return
-    for (const [side, g] of walls) {
-      view.subVectors(camera.position, g.position)
-      const normal = new THREE.Vector3(Math.sin(wallAngle[side]), 0, Math.cos(wallAngle[side]))
-      g.visible = view.dot(normal) > .05
+    for (const { group: section, normal } of cutawayWalls) {
+      view.subVectors(camera.position, section.position)
+      section.visible = view.dot(normal) > .05
     }
     group.children.forEach(item => {
       const surface = item.userData.surface as Surface
@@ -168,11 +179,16 @@ export function galleryEngine(canvas: HTMLCanvasElement, rectangle: HTMLDivEleme
   }
   function move(forward: number, right: number) {
     const pos = camera.position
-    const isFree = (x: number, z: number) => !colliders.some(b => x > b.min.x && x < b.max.x && z > b.min.z && z < b.max.z)
-    const x = THREE.MathUtils.clamp(pos.x - Math.sin(yaw) * forward + Math.cos(yaw) * right, -W / 2 + .19, W / 2 - .19)
-    const z = THREE.MathUtils.clamp(pos.z - Math.cos(yaw) * forward - Math.sin(yaw) * right, -D / 2 + .19, D / 2 - .19)
-    if (isFree(x, pos.z)) pos.x = x
-    if (isFree(pos.x, z)) pos.z = z
+    const dx = -Math.sin(yaw) * forward + Math.cos(yaw) * right
+    const dz = -Math.cos(yaw) * forward - Math.sin(yaw) * right
+    if (!dx && !dz) return
+    const steps = Math.ceil(Math.hypot(dx, dz) / .1)
+    const isFree = (x: number, z: number) => walkable(x, z, closed) && !colliders.some(b =>
+      x > b.min.x && x < b.max.x && z > b.min.z && z < b.max.z)
+    for (let i = 0; i < steps; i++) {
+      if (isFree(pos.x + dx / steps, pos.z)) pos.x += dx / steps
+      if (isFree(pos.x, pos.z + dz / steps)) pos.z += dz / steps
+    }
   }
   function tick(time: number) {
     raf = 0
@@ -194,6 +210,10 @@ export function galleryEngine(canvas: HTMLCanvasElement, rectangle: HTMLDivEleme
       if (pressed.size || entrance < 1) invalidate()
     }
     cutaway()
+    if (glazingDirty && probes.length) {
+      captureGlazing(renderer, scene, probes)
+      glazingDirty = false
+    }
     renderer.render(scene, camera)
   }
   function invalidate() { if (!disposed && !lost && !raf) raf = requestAnimationFrame(tick) }
@@ -231,6 +251,10 @@ export function galleryEngine(canvas: HTMLCanvasElement, rectangle: HTMLDivEleme
   function pick(x: number, y: number) {
     const position = pickSurface(x, y)
     const work = raycaster.intersectObjects(group.children.filter(o => o.visible), true).find(h => workId(h))
+    if (visit && work) {
+      const obstacle = raycaster.intersectObjects(barriers, false)[0]
+      if (obstacle && obstacle.distance < work.distance - .003) return { ...position, id: undefined }
+    }
     return { ...position, id: workId(work) }
   }
   let hover: Surface | undefined
@@ -243,75 +267,71 @@ export function galleryEngine(canvas: HTMLCanvasElement, rectangle: HTMLDivEleme
     }
     feedback.hover(hover); invalidate()
   }
-  let pointer: { id: number, x: number, y: number, lastX: number, lastY: number, drag: boolean, start?: XY } | undefined
-  canvas.addEventListener('pointerdown', e => {
-    if (latest().paused || pointer || e.button !== 0) return
-    canvas.focus({ preventScroll: true })
-    const draw = latest().drawLabel && elevation
-    pointer = { id: e.pointerId, x: e.clientX, y: e.clientY, lastX: e.clientX, lastY: e.clientY, drag: false, start: draw ? pick(e.clientX, e.clientY).coords : undefined }
-    canvas.setPointerCapture(e.pointerId)
-  }, { signal })
-  canvas.addEventListener('pointermove', e => {
-    if (latest().paused) return
-    if (!pointer) {
-      const hit = pick(e.clientX, e.clientY)
-      highlight(hit.surface)
-      canvas.style.cursor = latest().drawLabel ? 'crosshair' : (overview ? hit.surface : hit.id) ? 'pointer' : visit || storage || overview ? 'grab' : 'default'
-      return
-    }
-    if (e.pointerId !== pointer.id) return
-    const dx = e.clientX - pointer.lastX, dy = e.clientY - pointer.lastY
-    if (Math.hypot(e.clientX - pointer.x, e.clientY - pointer.y) > 4) pointer.drag = true
-    if (visit && pointer.drag) {
-      entrance = 1
-      yaw -= dx * .004
-      pitch = THREE.MathUtils.clamp(pitch - dy * .0035, -1.2, 1.2)
-      invalidate()
-    }
-    if (pointer.start) {
-      const rect = canvas.getBoundingClientRect()
-      Object.assign(rectangle.style, { display: 'block', left: Math.min(pointer.x, e.clientX) - rect.left + 'px', top: Math.min(pointer.y, e.clientY) - rect.top + 'px', width: Math.abs(pointer.x - e.clientX) + 'px', height: Math.abs(pointer.y - e.clientY) + 'px' })
-    }
-    pointer.lastX = e.clientX; pointer.lastY = e.clientY
-  }, { signal })
-  function resetPointer() { pointer = undefined; rectangle.style.display = 'none' }
-  canvas.addEventListener('pointercancel', resetPointer, { signal })
-  canvas.addEventListener('pointerleave', () => highlight(undefined), { signal })
-  canvas.addEventListener('pointerup', e => {
-    if (!pointer || pointer.id !== e.pointerId) return
-    const gesture = pointer
-    resetPointer()
-    if (latest().paused) return
-    const hit = pick(e.clientX, e.clientY), props = latest()
-    if (props.drawLabel && elevation) {
-      if (gesture.start && gesture.drag && hit.coords) props.onDrawLabel?.(activeSurface, gesture.start, hit.coords)
-    } else if (!gesture.drag) {
+  let releaseEditor: (() => void) | undefined
+  if (elevation && camera instanceof THREE.OrthographicCamera) {
+    const targetPlane = new THREE.Plane()
+    const center = surfacePoint(activeSurface, 0, 0)
+    targetPlane.setFromNormalAndCoplanarPoint(surfacePoint(activeSurface, 0, 0, 1).sub(center), center)
+    const intersection = new THREE.Vector3()
+    releaseEditor = installationGestures({ element: canvas, overlay: rectangle, surface: activeSurface, latest,
+      pointAt(x, y) {
+        ray(x, y)
+        raycaster.ray.intersectPlane(targetPlane, intersection)
+        return surfaceCoordinates(activeSurface, intersection)
+      },
+      viewport() {
+        const r = canvas.getBoundingClientRect()
+        const width = surfaceWidth(activeSurface) / (camera.right - camera.left) * r.width
+        const height = (activeSurface === 'floor' ? D : H) / (camera.top - camera.bottom) * r.height
+        return { left: r.left + (r.width - width) / 2, top: r.top + (r.height - height) / 2, width, height }
+      },
+      position(p, x, y) {
+        const item = group.children.find(child => child.userData.placementId === p.id)
+        if (!item) return
+        const offset = item.userData.mountOffset as THREE.Vector3
+        item.position.copy(surfacePoint(activeSurface, x, y)).add(offset)
+        invalidate()
+      },
+    })
+  } else {
+    let pointer: { id: number, x: number, y: number, lastX: number, lastY: number, drag: boolean } | undefined
+    canvas.addEventListener('pointerdown', e => {
+      if (latest().paused || pointer || e.button !== 0) return
+      canvas.focus({ preventScroll: true })
+      pointer = { id: e.pointerId, x: e.clientX, y: e.clientY, lastX: e.clientX, lastY: e.clientY, drag: false }
+      canvas.setPointerCapture(e.pointerId)
+    }, { signal })
+    canvas.addEventListener('pointermove', e => {
+      if (latest().paused) return
+      if (!pointer) {
+        const hit = pick(e.clientX, e.clientY)
+        highlight(hit.surface)
+        canvas.style.cursor = (overview ? hit.surface : hit.id) ? 'pointer' : 'grab'
+        return
+      }
+      if (e.pointerId !== pointer.id) return
+      const dx = e.clientX - pointer.lastX, dy = e.clientY - pointer.lastY
+      pointer.drag ||= Math.hypot(e.clientX - pointer.x, e.clientY - pointer.y) > 4
+      if (visit && pointer.drag) {
+        entrance = 1
+        yaw -= dx * .004
+        pitch = THREE.MathUtils.clamp(pitch - dy * .0035, -1.2, 1.2)
+        invalidate()
+      }
+      pointer.lastX = e.clientX; pointer.lastY = e.clientY
+    }, { signal })
+    canvas.addEventListener('pointercancel', () => { pointer = undefined }, { signal })
+    canvas.addEventListener('pointerleave', () => highlight(undefined), { signal })
+    canvas.addEventListener('pointerup', e => {
+      if (!pointer || pointer.id !== e.pointerId) return
+      const click = !pointer.drag && !latest().paused
+      pointer = undefined
+      if (!click) return
+      const hit = pick(e.clientX, e.clientY), props = latest()
       if (overview && hit.surface) props.onSurfaceSelect?.(hit.surface)
       else if (hit.id) props.onPick?.(hit.id)
-      else if (elevation && hit.coords) props.onPlace?.(activeSurface, ...hit.coords)
-    }
-  }, { signal })
-  canvas.addEventListener('dragover', e => {
-    if (!elevation || !e.dataTransfer?.types.includes(ITEM_MIME) || !(camera instanceof THREE.OrthographicCamera)) return
-    e.preventDefault()
-    e.dataTransfer.dropEffect = 'move'
-    const { coords } = pickSurface(e.clientX, e.clientY)
-    const preview = coords && dropPreview(latest(), e.dataTransfer, activeSurface, coords)
-    if (!preview) { hidePreview(rectangle); return }
-    const rect = canvas.getBoundingClientRect()
-    showPreview(rectangle, preview, e.clientX - rect.left, e.clientY - rect.top, rect.width / ((camera.right - camera.left) * 100), rect.height / ((camera.top - camera.bottom) * 100))
-  }, { signal })
-  canvas.addEventListener('dragleave', () => hidePreview(rectangle), { signal })
-  window.addEventListener('dragend', () => hidePreview(rectangle), { signal })
-  canvas.addEventListener('drop', e => {
-    hidePreview(rectangle)
-    if (!elevation) return
-    const id = e.dataTransfer?.getData(ITEM_MIME)
-    if (!id) return
-    e.preventDefault()
-    const { coords } = pick(e.clientX, e.clientY)
-    if (coords) latest().onPlace?.(activeSurface, ...coords, id)
-  }, { signal })
+    }, { signal })
+  }
   canvas.addEventListener('webglcontextlost', e => {
     e.preventDefault()
     lost = true
@@ -328,9 +348,10 @@ export function galleryEngine(canvas: HTMLCanvasElement, rectangle: HTMLDivEleme
     const textureCount = storage ? 1 : Math.max(1, props.placements.filter(p => p.artworkId).length)
     // Cap only the display copy. The catalogue retains the full original file.
     const textureLimit = Math.min(mobile ? 2048 : 3072, Math.floor(Math.sqrt((mobile ? 14e6 : 32e6) / textureCount)))
-    const works = buildWorks(props, { manager, textureLimit, alive: () => !disposed && version === generation, invalidate, error: feedback.error, study: message => { if (storage) feedback.study(message) } }, props.storagePhoto)
+    const works = buildWorks(props, { manager, textureLimit, anisotropy: Math.min(8, renderer.capabilities.getMaxAnisotropy()), alive: () => !disposed && version === generation, invalidate, error: feedback.error, study: message => { if (storage) feedback.study(message) } }, props.storagePhoto)
     group = works.group; colliders = works.colliders
     scene.add(group)
+    glazingDirty = true
     group.updateMatrixWorld(true)
     frameStorage()
     invalidate()
@@ -348,8 +369,9 @@ export function galleryEngine(canvas: HTMLCanvasElement, rectangle: HTMLDivEleme
     pause() { pressed.clear() },
     dispose() {
       disposed = true
-      controller.abort(); observer.disconnect(); cancelAnimationFrame(raf)
+      releaseEditor?.(); controller.abort(); observer.disconnect(); cancelAnimationFrame(raf)
       orbit?.dispose()
+      for (const { target } of probes) target.dispose()
       disposeObject(scene)
       renderer.dispose()
       if (!lost) renderer.forceContextLoss()

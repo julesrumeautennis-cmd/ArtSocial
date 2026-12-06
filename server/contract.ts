@@ -34,11 +34,15 @@ function artwork(value: unknown, exists: (uri: string) => boolean): Artwork {
     return value
   }
   if (r.medium !== 'painting' && r.medium !== 'photograph' && r.medium !== 'sculpture') return invalid('Choose an artwork medium.')
+  const imageAspect = r.imageAspect
+  if (imageAspect !== undefined && (typeof imageAspect !== 'number' || !Number.isFinite(imageAspect) || imageAspect <= 0)) {
+    return invalid('Check the source image proportions.')
+  }
   if (r.mount !== undefined && r.mount !== 'floor' && r.mount !== 'wall') return invalid('Choose a mounting surface.')
   if (r.views !== undefined && (!Array.isArray(r.views) || r.views.length > 24)) return invalid('Check the sculpture references.')
   return {
     id: key(r.id), title: field(r.title, 200, 'artwork title', true), medium: r.medium, image: asset(r.image),
-    width: dimension(r.width), height: dimension(r.height), depth: r.depth == null ? undefined : dimension(r.depth),
+    width: dimension(r.width), height: dimension(r.height), imageAspect, depth: r.depth == null ? undefined : dimension(r.depth),
     texture: field(r.texture, 400, 'technique'), description: field(r.description, 6000, 'artwork description'),
     mount: r.mount, views: (r.views as unknown[] | undefined)?.map(view => asset(view)),
     model: r.model ? asset(r.model, true) : undefined,
@@ -70,6 +74,7 @@ function publicProfile(value: unknown, exists: (uri: string) => boolean): Profil
 export function exhibitionRecord(value: unknown, id: string, exists: (uri: string) => boolean): Exhibition {
   const r = object(value)
   if (r.id !== id) return invalid('The exhibition identifier has changed.')
+  if (r.roomVersion !== undefined && r.roomVersion !== 'dulwich') return invalid('Unknown exhibition room.')
   if (!Array.isArray(r.artworks) || !r.artworks.length || r.artworks.length > 100) return invalid('Include between 1 and 100 artworks.')
   if (!Array.isArray(r.placements) || r.placements.length > 250) return invalid('Check the gallery installation.')
   const artworks = r.artworks.map(item => artwork(item, exists))
@@ -77,13 +82,13 @@ export function exhibitionRecord(value: unknown, id: string, exists: (uri: strin
   if (new Set(artworks.map(a => a.id)).size !== artworks.length || new Set(placements.map(p => p.id)).size !== placements.length) return invalid('Each item needs its own identifier.')
   if (!placements.some(item => item.artworkId)) return invalid('Install at least one artwork before publishing.')
   for (const item of placements) {
-    const problem = validatePlacement(item, artworks, placements)
+    const problem = validatePlacement(item, artworks, placements, r.roomVersion)
     if (problem) return invalid(problem)
   }
   const installed = artworks.filter(a => placements.some(p => p.artworkId === a.id))
   const cover = typeof r.cover === 'string' && installed.some(a => a.image === r.cover) ? r.cover :
     installed[0].image
-  return { id: key(id), title: field(r.title, 180, 'exhibition title', true), artist: field(r.artist, 140, 'artist name', true),
+  return { id: key(id), roomVersion: r.roomVersion, title: field(r.title, 180, 'exhibition title', true), artist: field(r.artist, 140, 'artist name', true),
     description: field(r.description || '', 6000, 'exhibition description'), cover, artworks: installed, placements, artistProfile: publicProfile(r.artistProfile, exists),
     status: 'published', views: 0, updatedAt: new Date().toISOString() }
 }

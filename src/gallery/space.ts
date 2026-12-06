@@ -1,6 +1,6 @@
 import * as THREE from 'three'
-import { surfaceSize } from '../core/layout'
-import { ROOM, type Surface, type Wall } from '../core/types'
+import { surfaceSize } from '../core/layout.ts'
+import { ROOM, type Surface, type Wall } from '../core/types.ts'
 
 export const W = ROOM.width / 100
 export const D = ROOM.depth / 100
