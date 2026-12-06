@@ -1,0 +1,37 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import { surfaceSize, validatePlacement } from '../src/core/layout.ts'
+import { catalogue } from '../src/core/catalogue.ts'
+import type { Artwork, Placement } from '../src/core/types.ts'
+
+const art: Artwork[] = ['a','b'].map(id => ({ id, title: id, medium: 'painting', image: '/test.jpg', width: 100, height: 60, texture: 'Oil', description: '' }))
+const one: Placement = { id: 'first', artworkId: 'a', surface: 'north', x: 100, y: 30 }
+const two: Placement = { ...one, id: 'second', artworkId: 'b', x: 200 }
+test('wall and floor bounds use the measured room and allow flush edges', () => {
+  assert.deepEqual(surfaceSize('east'), { width: 850, height: 420 })
+  assert.deepEqual(surfaceSize('floor'), { width: 1200, height: 850 })
+  assert.equal(validatePlacement({ ...one, x: 50 }, art, []), null)
+  assert.match(validatePlacement({ ...one, x: 49.9 }, art, [])!, /fit/)
+  assert.match(validatePlacement({ ...one, y: 391 }, art, [])!, /fit/)
+})
+test('touching, overlapping, moving, and installing the same work twice', () => {
+  assert.equal(validatePlacement(two, art, [one]), null)
+  assert.match(validatePlacement({ ...two, x: 199.9 }, art, [one])!, /overlap/)
+  assert.equal(validatePlacement({ ...one, x: 205 }, art, [one]), null)
+  assert.match(validatePlacement({ ...one, id: 'copy' }, art, [one])!, /already/)
+  assert.equal(validatePlacement({ ...two, surface: 'south', x: one.x }, art, [one]), null)
+})
+test('floor footprints and wall labels participate in collision checks', () => {
+  const statue: Artwork = { ...art[0], medium: 'sculpture', mount: 'floor', height: 180, depth: 20 }
+  const place: Placement = { ...one, surface: 'floor', y: 10 }
+  assert.equal(validatePlacement(place, [statue], []), null)
+  assert.match(validatePlacement({ ...place, y: 9 }, [statue], [])!, /fit/)
+  assert.match(validatePlacement(one, [statue], [])!, /floor/)
+  assert.match(validatePlacement(place, art, [])!, /floor/)
+  assert.match(validatePlacement({ id: 'caption', text: 'A title', width: 5, height: 10, surface: 'north', x: 100, y: 25 }, art, [one])!, /overlap/)
+})
+test('all curated installations satisfy the same rules as student shows', () => {
+  for (const exhibit of catalogue) for (const place of exhibit.placements) {
+    assert.equal(validatePlacement(place, exhibit.artworks, exhibit.placements), null, exhibit.title)
+  }
+})

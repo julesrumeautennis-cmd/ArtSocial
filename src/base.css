@@ -1,0 +1,17 @@
+@font-face{font-family:'DM Sans';font-style:normal;font-weight:100 1000;font-display:swap;src:url('/fonts/dm-sans.woff2') format('woff2')}
+@font-face{font-family:'Instrument Serif';font-style:normal;font-weight:400;font-display:swap;src:url('/fonts/instrument-serif.woff2') format('woff2')}
+@font-face{font-family:'Instrument Serif';font-style:italic;font-weight:400;font-display:swap;src:url('/fonts/instrument-serif-italic.woff2') format('woff2')}
+:root{font-family:'DM Sans',Arial,sans-serif;color:#252721;background:#f7f7f2;font-synthesis:none;-webkit-font-smoothing:antialiased}
+*,*::before,*::after{box-sizing:border-box}
+body{margin:0;min-width:280px}
+button,input,select,textarea{font:inherit}
+button,a,input,textarea,select{-webkit-tap-highlight-color:transparent}
+button{cursor:pointer}
+button:disabled{cursor:default}
+:focus-visible{outline:2px solid #567744;outline-offset:3px}
+.app-message{min-height:75svh;display:grid;place-content:center;justify-items:center;text-align:center;padding:2rem;gap:1rem}
+.app-message h1{margin:0;font:400 clamp(2.4rem,7vw,5rem)/1 'Instrument Serif',Georgia,serif}
+.app-message p{max-width:27rem;margin:0}
+.app-message button,.app-notice button{color:#fff;background:#324537;border:0;border-radius:2rem;padding:.7rem 1.1rem}
+.app-notice{z-index:100;position:fixed;bottom:1rem;left:50%;transform:translateX(-50%);display:flex;align-items:center;gap:1rem;max-width:90vw;padding:.7rem .9rem;background:#f7f7f0;border:1px solid #d5d8c9;border-radius:1rem;box-shadow:0 4px 32px #18251522}
+@media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}}

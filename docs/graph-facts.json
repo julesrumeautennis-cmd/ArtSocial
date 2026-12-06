@@ -1,0 +1,289 @@
+{
+  "nodes": [
+    {
+      "id": "product:studio",
+      "label": "Desktop artist studio",
+      "file_type": "concept",
+      "source_file": "docs/architecture.md",
+      "source_location": "First release",
+      "summary": "Artists upload batches of paintings, photographs and sculptures and review each work in centimetres.",
+      "implementation": "src/studio/Studio.tsx"
+    },
+    {
+      "id": "product:reserve",
+      "label": "Editable reserve",
+      "file_type": "concept",
+      "source_file": "docs/architecture.md",
+      "source_location": "First release",
+      "summary": "Artists can orbit works and edit catalogue details in the reserve.",
+      "implementation": "src/gallery/works.ts"
+    },
+    {
+      "id": "product:editor",
+      "label": "Installation editor",
+      "file_type": "concept",
+      "source_file": "docs/architecture.md",
+      "source_location": "First release",
+      "summary": "Artists select a wall or floor by raycast, position works and draw wall texts.",
+      "implementation": "src/studio/LayoutEditor.tsx"
+    },
+    {
+      "id": "product:room",
+      "label": "Measured exhibition room",
+      "file_type": "concept",
+      "source_file": "src/core/types.ts",
+      "source_location": "ROOM and Placement",
+      "summary": "The room measures 1200 × 850 × 420 cm. Coordinates refer to placement centres.",
+      "implementation": "src/core/layout.ts"
+    },
+    {
+      "id": "product:photo",
+      "label": "Photographic fidelity",
+      "file_type": "concept",
+      "source_file": "src/gallery/ARCHITECTURE.md",
+      "source_location": "Materials and artwork",
+      "summary": "Artwork photographs retain their source files and original aspect ratio.",
+      "implementation": "src/gallery/works.ts"
+    },
+    {
+      "id": "product:reconstruction",
+      "label": "Photo-derived sculpture",
+      "file_type": "concept",
+      "source_file": "docs/architecture.md",
+      "source_location": "Geometry and fidelity",
+      "summary": "Unseen surfaces and inferred depth are approximate. Optional Meshy reconstruction accepts one to four views and requires artist action and a server-side key.",
+      "implementation": "server/reconstruction.ts"
+    },
+    {
+      "id": "product:publication",
+      "label": "Public exhibition revision",
+      "file_type": "concept",
+      "source_file": "docs/architecture.md",
+      "source_location": "Storage and publication",
+      "summary": "Published revisions contain installed works, wall texts and the selected public profile. Notes and uninstalled works stay private.",
+      "implementation": "server/contract.ts"
+    },
+    {
+      "id": "product:visit",
+      "label": "Public visit",
+      "file_type": "concept",
+      "source_file": "docs/architecture.md",
+      "source_location": "First release",
+      "summary": "Visitors enter through a glass introduction, walk through the installation and open original work records.",
+      "implementation": "src/gallery/Visit.tsx"
+    },
+    {
+      "id": "product:mobile",
+      "label": "Mobile viewing",
+      "file_type": "concept",
+      "source_file": "docs/architecture.md",
+      "source_location": "First release",
+      "summary": "Public visits support mobile devices in either orientation.",
+      "implementation": "src/gallery/engine.ts"
+    },
+    {
+      "id": "product:discovery",
+      "label": "Exhibition discovery",
+      "file_type": "concept",
+      "source_file": "docs/architecture.md",
+      "source_location": "First release",
+      "summary": "Explore searches by artist or exhibition title and ranks by actual visits.",
+      "implementation": "src/dashboard/Dashboard.tsx"
+    },
+    {
+      "id": "product:counts",
+      "label": "Deduplicated entries",
+      "file_type": "concept",
+      "source_file": "docs/architecture.md",
+      "source_location": "Storage and publication",
+      "summary": "A first-party cookie deduplicates entries per browser and exhibition. Republishing preserves the view count.",
+      "implementation": "server/service.ts"
+    },
+    {
+      "id": "product:phase2",
+      "label": "Second phase",
+      "file_type": "concept",
+      "source_file": "docs/architecture.md",
+      "source_location": "Second phase",
+      "summary": "Messaging, a cross-device social graph and a native app belong to the next phase."
+    },
+    {
+      "id": "product:accounts",
+      "label": "Durable accounts",
+      "file_type": "concept",
+      "source_file": "docs/architecture.md",
+      "source_location": "Second phase",
+      "summary": "Durable artist accounts, separate visitor and artist roles, and account recovery belong to phase two."
+    },
+    {
+      "id": "product:subscriptions",
+      "label": "Subscription entitlements",
+      "file_type": "concept",
+      "source_file": "docs/architecture.md",
+      "source_location": "Second phase",
+      "summary": "Subscription entitlements belong to phase two."
+    },
+    {
+      "id": "product:coordinator",
+      "label": "Project coordinator",
+      "file_type": "concept",
+      "source_file": "AGENTS.md",
+      "source_location": "ArtSocial agent guide",
+      "summary": "The project chat coordinates decisions, integration, verification and merges. Only the coordinator escalates unresolved decisions to Jules."
+    },
+    {
+      "id": "product:specialists",
+      "label": "Three specialist chats",
+      "file_type": "concept",
+      "source_file": "AGENTS.md",
+      "source_location": "ArtSocial agent guide",
+      "summary": "Gallery, Studio and Dashboard specialists share the checkout and work in their assigned directories."
+    },
+    {
+      "id": "product:ci",
+      "label": "Verify prototype",
+      "file_type": "concept",
+      "source_file": ".github/workflows/ci.yml",
+      "source_location": "jobs.verify",
+      "summary": "CI installs dependencies and Chromium, runs npm run check, builds the container and checks its health and a published exhibition.",
+      "implementation": ".github/workflows/ci.yml"
+    },
+    {
+      "id": "product:delivery",
+      "label": "Container delivery",
+      "file_type": "concept",
+      "source_file": ".github/workflows/ci.yml",
+      "source_location": "jobs.deliver",
+      "summary": "A verified push to main publishes revision and latest image tags to GitHub Container Registry.",
+      "implementation": "Dockerfile"
+    }
+  ],
+  "edges": [
+    {
+      "source": "product:studio",
+      "target": "product:reserve",
+      "relation": "includes",
+      "confidence": "EXTRACTED",
+      "source_file": "docs/architecture.md"
+    },
+    {
+      "source": "product:studio",
+      "target": "product:editor",
+      "relation": "includes",
+      "confidence": "EXTRACTED",
+      "source_file": "docs/architecture.md"
+    },
+    {
+      "source": "product:editor",
+      "target": "product:room",
+      "relation": "places works on walls and floor of",
+      "confidence": "EXTRACTED",
+      "source_file": "docs/architecture.md"
+    },
+    {
+      "source": "product:studio",
+      "target": "product:publication",
+      "relation": "publishes exhibitions as",
+      "confidence": "EXTRACTED",
+      "source_file": "docs/architecture.md"
+    },
+    {
+      "source": "product:visit",
+      "target": "product:publication",
+      "relation": "loads",
+      "confidence": "EXTRACTED",
+      "source_file": "docs/architecture.md"
+    },
+    {
+      "source": "product:visit",
+      "target": "product:mobile",
+      "relation": "supports",
+      "confidence": "EXTRACTED",
+      "source_file": "docs/architecture.md"
+    },
+    {
+      "source": "product:visit",
+      "target": "product:room",
+      "relation": "uses",
+      "confidence": "EXTRACTED",
+      "source_file": "docs/architecture.md"
+    },
+    {
+      "source": "product:discovery",
+      "target": "product:counts",
+      "relation": "ranks exhibitions by",
+      "confidence": "EXTRACTED",
+      "source_file": "docs/architecture.md"
+    },
+    {
+      "source": "product:publication",
+      "target": "product:counts",
+      "relation": "preserves on republication",
+      "confidence": "EXTRACTED",
+      "source_file": "docs/architecture.md"
+    },
+    {
+      "source": "product:phase2",
+      "target": "product:accounts",
+      "relation": "includes",
+      "confidence": "EXTRACTED",
+      "source_file": "docs/architecture.md"
+    },
+    {
+      "source": "product:phase2",
+      "target": "product:subscriptions",
+      "relation": "includes",
+      "confidence": "EXTRACTED",
+      "source_file": "docs/architecture.md"
+    },
+    {
+      "source": "product:specialists",
+      "target": "product:coordinator",
+      "relation": "route product decisions to",
+      "confidence": "EXTRACTED",
+      "source_file": "AGENTS.md"
+    },
+    {
+      "source": "product:coordinator",
+      "target": "product:ci",
+      "relation": "waits for before merging",
+      "confidence": "EXTRACTED",
+      "source_file": "AGENTS.md"
+    },
+    {
+      "source": "product:delivery",
+      "target": "product:ci",
+      "relation": "requires",
+      "confidence": "EXTRACTED",
+      "source_file": ".github/workflows/ci.yml"
+    },
+    {
+      "source": "product:specialists",
+      "target": "product:studio",
+      "relation": "assign a specialist to",
+      "confidence": "EXTRACTED",
+      "source_file": "AGENTS.md"
+    },
+    {
+      "source": "product:specialists",
+      "target": "product:discovery",
+      "relation": "assign a specialist to",
+      "confidence": "EXTRACTED",
+      "source_file": "AGENTS.md"
+    },
+    {
+      "source": "product:specialists",
+      "target": "product:visit",
+      "relation": "assign a specialist to",
+      "confidence": "EXTRACTED",
+      "source_file": "AGENTS.md"
+    },
+    {
+      "source": "product:studio",
+      "target": "product:photo",
+      "relation": "accepts originals for",
+      "confidence": "EXTRACTED",
+      "source_file": "docs/architecture.md"
+    }
+  ]
+}
