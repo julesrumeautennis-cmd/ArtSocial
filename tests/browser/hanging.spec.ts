@@ -114,6 +114,7 @@ for (const fallback of [false, true]) {
     await expect(reader.locator('article')).toHaveJSProperty('textContent', heading + '\n\n' + body)
     await reader.getByRole('button', { name: 'Close wall label' }).press('Escape')
     await expect(reader).toBeHidden()
+    if (!fallback) await expect(page.locator('canvas')).toBeFocused()
     await page.getByRole('button', { name: /^Works/ }).press('Enter')
     const list = page.getByRole('dialog', { name: 'Exhibition works' })
     const labelEntry = list.getByRole('button', { name: new RegExp(heading) })

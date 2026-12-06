@@ -10,7 +10,19 @@ async function request<T>(path: string, options?: RequestInit): Promise<T> {
 }
 export async function uploadAsset(file: File): Promise<string> {
   if (file.size > 32 * 1024 * 1024) throw new Error('Choose a file smaller than 32 MB.')
-  const { url } = await request<{url: string}>('/api/media', { method: 'POST', body: file, headers: { 'Content-Type': 'application/octet-stream' } })
+  const headers = { 'Content-Type': 'application/octet-stream' }
+  if (file.size > 4_000_000) {
+    const upload = await request<{ direct: true } | { uploadUrl: string; id: string }>('/api/media/uploads', {
+      method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ size: file.size }),
+    })
+    if ('uploadUrl' in upload) {
+      const response = await fetch(upload.uploadUrl, { method: 'PUT', body: file, headers })
+      if (!response.ok) throw new Error('The upload did not finish. Choose the file again.')
+      const result = await request<{ url: string }>('/api/media/uploads/' + upload.id, { method: 'POST' })
+      return result.url
+    }
+  }
+  const { url } = await request<{url: string}>('/api/media', { method: 'POST', body: file, headers })
   return url
 }
 export function getPublished() { return request<Exhibition[]>('/api/exhibitions') }

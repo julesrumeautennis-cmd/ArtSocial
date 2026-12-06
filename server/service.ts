@@ -93,6 +93,7 @@ export function createGalleryService(dataDir = process.env.ARTSOCIAL_DATA_DIR ||
           'Content-Security-Policy': "default-src 'none'" })
         return res.end(method === 'HEAD' ? undefined : result.bytes)
       }
+      if (method === 'POST' && path === '/api/media/uploads') return json(res, 200, { direct: true })
       if (method === 'POST' && path === '/api/media') {
         const bytes = await body(req, 32 * 1024 * 1024)
         const uri = saveMedia(bytes)

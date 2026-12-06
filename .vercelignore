@@ -1,0 +1,11 @@
+.art-social/
+.env*
+.git/
+.github/
+.DS_Store
+node_modules/
+dist/
+graphify-out/
+docs/
+test-results/
+playwright-report/

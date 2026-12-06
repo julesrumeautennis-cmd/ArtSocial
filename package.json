@@ -16,6 +16,7 @@
     "graph": "sh scripts/graph.sh"
   },
   "dependencies": {
+    "@vercel/blob": "^2.9.0",
     "lucide-react": "^1.88.0",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",

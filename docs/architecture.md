@@ -34,6 +34,8 @@ The browser stores a private working manifest per exhibition, studio progress, a
 
 SQLite stores manifests, original bytes, visits and optional reconstruction job state under ARTSOCIAL_DATA_DIR. The server is independent of Vite. Development mounts the API in Vite; the production image serves compiled assets and the API at one origin. Backups must include a consistent SQLite snapshot. The standalone public interface has no dependency on a paid model for paintings, photographs or scans.
 
+On Vercel, a Node function implements the same publication contract against private Vercel Blob storage. The production prefix survives deployments. Preview prefixes isolate test exhibitions. Conditional writes protect editing ownership, media capacity and visit deduplication across function instances. Files above 4 MB go directly to a short-lived staging URL. The function validates their bytes and returns the same content-addressed media path as the local service. Visitors receive a temporary read URL for a single original. Detailed provider reconstruction runs in the configured local studio.
+
 ## Second phase
 
 Durable artist accounts, separate visitor and artist roles, subscription entitlements, account recovery, a cross-device social graph, messaging and a native app belong to the next phase. An authenticated account can take ownership of publication rights and portfolios at that point. Additional paid room designs can reuse the artwork and placement contracts after adding room identity and per-room dimensions.
