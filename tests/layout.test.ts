@@ -35,6 +35,30 @@ test('all curated installations satisfy the same rules as student shows', () => 
     assert.equal(validatePlacement(place, exhibit.artworks, exhibit.placements, exhibit.roomVersion), null, exhibit.title)
   }
 })
+test('work can fit under a ceiling fitting up to its clearance or stand beside it', () => {
+  const flat: Artwork = { ...art[0], medium: 'sculpture', mount: 'floor', width: 24, depth: 20, height: 220 }
+  const place: Placement = { ...one, surface: 'floor', x: 153, y: 531 }
+  assert.equal(validatePlacement(place, [flat], [], 'light-hall'), null)
+  const tall = { ...flat, height: 390 }
+  assert.match(validatePlacement(place, [tall], [], 'light-hall')!, /glass/)
+  assert.equal(validatePlacement({ ...place, x: 1070 }, [tall], [], 'light-hall'), null)
+  const underPendant = { ...place, x: 320, y: 425 }
+  assert.equal(validatePlacement(underPendant, [{ ...tall, height: 372 }], [], 'salon'), null)
+  assert.match(validatePlacement(underPendant, [tall], [], 'salon')!, /pendant/)
+  assert.equal(validatePlacement({ ...underPendant, x: 369 }, [tall], [], 'salon'), null)
+})
+test('glass is reserved in both new galleries and Garden Salon reserves its two planters', () => {
+  const west = { ...one, surface: 'west' as const, x: 140, y: 140 }
+  for (const room of ['light-hall', 'salon'] as const) assert.ok(validatePlacement(west, art, [], room))
+  assert.equal(validatePlacement(west, art, [], 'dulwich'), null)
+  const sculpture: Artwork = { ...art[0], medium: 'sculpture', mount: 'floor', width: 100, height: 140, depth: 70 }
+  for (const y of [115, 735]) {
+    const floor = { ...one, surface: 'floor' as const, x: 100, y }
+    assert.ok(validatePlacement(floor, [sculpture], [], 'salon'))
+    assert.equal(validatePlacement({ ...floor, x: 200 }, [sculpture], [], 'salon'), null)
+    assert.equal(validatePlacement(floor, [sculpture], [], 'light-hall'), null)
+  }
+})
 test('a museum label starts beside the selected work and clears adjoining works and doorways', () => {
   const selected: Placement = { ...one, surface: 'east', x: 245, y: 155 }
   const gallery = { artworks: art, placements: [selected], roomVersion: 'dulwich' as const }

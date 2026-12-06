@@ -2,6 +2,8 @@ import * as THREE from 'three'
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js'
 import { type GalleryProps, type Surface } from '../core/types'
 import { buildRoom, lightRoom } from './architecture'
+import { insideNewRoom } from '../core/rooms'
+import type { RoomBuild, RoomBuilder } from './roomContract'
 import { D, W, H, disposeObject, surfaceCoordinates, surfacePoint, surfaceWidth, wallAngle } from './space'
 import { buildWorks } from './works'
 import { installationGestures } from './installation'
@@ -23,9 +25,9 @@ interface Feedback {
 }
 const keys = ['KeyW', 'KeyA', 'KeyS', 'KeyD', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight']
 
-export function galleryEngine(canvas: HTMLCanvasElement, rectangle: HTMLDivElement, latest: () => RuntimeProps, feedback: Feedback) {
+export function galleryEngine(canvas: HTMLCanvasElement, rectangle: HTMLDivElement, latest: () => RuntimeProps, feedback: Feedback, builder?: RoomBuilder) {
   const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: false, powerPreference: 'low-power' })
-  const { mode, wall = 'north' } = latest()
+  const { mode, roomVersion, wall = 'north' } = latest()
   const visit = mode === 'visit', storage = mode === 'storage', overview = mode === 'overview'
   const elevation = mode === 'wall' || mode === 'floor'
   const scene = new THREE.Scene()
@@ -44,15 +46,36 @@ export function galleryEngine(canvas: HTMLCanvasElement, rectangle: HTMLDivEleme
   let group = new THREE.Group()
   let colliders: THREE.Box3[] = []
   let glazingDirty = true
+  let pendingAssets = false
   const manager = new THREE.LoadingManager()
-  manager.onStart = () => { if (!disposed) feedback.loading(true) }
-  manager.onLoad = () => { if (!disposed) { glazingDirty = true; feedback.loading(false); invalidate() } }
-  manager.onError = url => {
-    if (!disposed && /\/gallery\/[^/]+\.webp$/.test(url)) feedback.error('A gallery surface texture could not be loaded.')
+  manager.onStart = () => {
+    pendingAssets = true
+    if (!disposed) feedback.loading(true)
   }
-  lightRoom(scene)
+  manager.onLoad = () => {
+    pendingAssets = false
+    if (!disposed) { glazingDirty = true; feedback.loading(false); invalidate() }
+  }
+  manager.onError = url => {
+    if (!disposed && /\/gallery\/.*\.webp(?:\?|$)/.test(url)) feedback.error('A gallery surface texture could not be loaded.')
+  }
+  if (builder && visit) {
+    renderer.shadowMap.enabled = true
+    renderer.shadowMap.type = THREE.PCFShadowMap
+  }
+  if (!builder) lightRoom(scene)
   const closed = closedPassages(latest())
-  const { surfaces, walls, barriers, cutawayWalls, probes } = buildRoom(scene, { mode, wall, manager, closed })
+  let room: RoomBuild
+  try {
+    room = (builder || buildRoom)(scene, { mode, wall, manager, closed })
+  } catch (error) {
+    disposed = true
+    disposeObject(scene)
+    renderer.dispose()
+    renderer.forceContextLoss()
+    throw error
+  }
+  const { surfaces, walls, barriers, cutawayWalls, probes } = room
   scene.add(group)
   let orbit: OrbitControls | undefined
   if (overview || storage) {
@@ -121,6 +144,11 @@ export function galleryEngine(canvas: HTMLCanvasElement, rectangle: HTMLDivEleme
         point.z = THREE.MathUtils.clamp(point.z, -D / 2 + .3, D / 2 - .3)
         point.y = 1.62
       }
+    } else if (room.camera) {
+      start.fromArray(room.camera.start)
+      finish.fromArray(room.camera.end)
+      look.fromArray(room.camera.look)
+      if (placed.length === 1 && placed[0].surface === 'floor') look.copy(surfacePoint('floor', placed[0].x, placed[0].y, 1.12))
     } else if (closed.has('east') && closed.has('west') && !closed.has('south')) {
       start.set(0, 1.62, D / 2 + 1.72)
       finish.set(0, 1.62, D / 2 + .53)
@@ -171,13 +199,16 @@ export function galleryEngine(canvas: HTMLCanvasElement, rectangle: HTMLDivEleme
       item.visible = surface === 'floor' || Boolean(walls.get(surface)?.visible)
     })
   }
+  const canWalk = builder && roomVersion
+    ? (x: number, z: number) => insideNewRoom(roomVersion, x, z) && (room.walkable?.(x, z) ?? true)
+    : (x: number, z: number) => walkable(x, z, closed)
   function move(forward: number, right: number) {
     const pos = camera.position
     const dx = -Math.sin(yaw) * forward + Math.cos(yaw) * right
     const dz = -Math.cos(yaw) * forward - Math.sin(yaw) * right
     if (!dx && !dz) return
     const steps = Math.ceil(Math.hypot(dx, dz) / .1)
-    const isFree = (x: number, z: number) => walkable(x, z, closed) && !colliders.some(b =>
+    const isFree = (x: number, z: number) => canWalk(x, z) && !colliders.some(b =>
       x > b.min.x && x < b.max.x && z > b.min.z && z < b.max.z)
     for (let i = 0; i < steps; i++) {
       if (isFree(pos.x + dx / steps, pos.z)) pos.x += dx / steps
@@ -255,12 +286,17 @@ export function galleryEngine(canvas: HTMLCanvasElement, rectangle: HTMLDivEleme
       labelId: item?.userData.mountLabel ? item.userData.placementId as string : undefined }
   }
   let hover: Surface | undefined
+  const baseColors = new Map<THREE.Material, THREE.Color>()
   function highlight(surface?: Surface) {
     if (!overview || hover === surface) return
     hover = surface
     for (const m of surfaces) {
-      const mat = m.material as THREE.MeshBasicMaterial
-      mat.color.set(m.userData.surface === surface ? 0xdce8d0 : 0xffffff)
+      for (const mat of Array.isArray(m.material) ? m.material : [m.material]) {
+        if (!('color' in mat) || !(mat.color instanceof THREE.Color)) continue
+        if (!baseColors.has(mat)) baseColors.set(mat, mat.color.clone())
+        mat.color.copy(baseColors.get(mat)!)
+        if (m.userData.surface === surface) mat.color.multiply(new THREE.Color(0xcae8b5))
+      }
     }
     feedback.hover(hover); invalidate()
   }
@@ -358,6 +394,7 @@ export function galleryEngine(canvas: HTMLCanvasElement, rectangle: HTMLDivEleme
   resize()
   return {
     refresh, setKey,
+    get loading() { return pendingAssets },
     enter() {
       pressed.clear()
       if (matchMedia('(prefers-reduced-motion: reduce)').matches) { camera.position.copy(finish); entrance = 1 }
@@ -371,6 +408,7 @@ export function galleryEngine(canvas: HTMLCanvasElement, rectangle: HTMLDivEleme
       releaseEditor?.(); controller.abort(); observer.disconnect(); cancelAnimationFrame(raf)
       orbit?.dispose()
       for (const { target } of probes) target.dispose()
+      scene.traverse(node => { if (node instanceof THREE.DirectionalLight || node instanceof THREE.SpotLight) node.shadow.dispose() })
       disposeObject(scene)
       renderer.dispose()
       if (!lost) renderer.forceContextLoss()

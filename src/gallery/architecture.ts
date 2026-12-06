@@ -1,5 +1,6 @@
 import * as THREE from 'three'
-import { WALLS, type GalleryProps, type Wall } from '../core/types'
+import { WALLS, type Wall } from '../core/types'
+import type { RoomBuildOptions } from './roomContract'
 import { vaultedCeiling } from './museumCeiling'
 import { floorMaterials, galleryTexture, parquetFloor, threshold } from './museumFloor'
 import { chambers, reveal } from './museumPlan'
@@ -8,14 +9,7 @@ import { garden, gardenView } from './museumGarden'
 import { diffusingRoofGlass, type WindowProbe } from './museumGlass'
 import { box, wallAngle } from './space'
 
-interface BuildOptions {
-  mode: GalleryProps['mode']
-  wall: Wall
-  manager: THREE.LoadingManager
-  closed: Set<Wall>
-}
-
-export function buildRoom(scene: THREE.Scene, { mode, wall, manager, closed }: BuildOptions) {
+export function buildRoom(scene: THREE.Scene, { mode, wall, manager, closed }: RoomBuildOptions) {
   const surfaces: THREE.Mesh[] = [], barriers: THREE.Mesh[] = []
   const walls = new Map<Wall, THREE.Group>()
   const cutawayWalls: { group: THREE.Group, normal: THREE.Vector3 }[] = []

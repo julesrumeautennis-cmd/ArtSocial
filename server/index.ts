@@ -14,7 +14,7 @@ export function startServer(port: number, dataDir?: string, host = '0.0.0.0') {
       let url: string
       try { url = decodeURIComponent(new URL(req.url || '/', 'http://localhost').pathname) }
       catch { res.writeHead(400).end(); return }
-      const isRoute = /^\/(?:|explore|profile|studio\/[\w-]+|visit\/[\w-]+)\/?$/.test(url)
+      const isRoute = /^\/(?:|explore|profile|storage|studio\/[\w-]+|visit\/[\w-]+)\/?$/.test(url)
       const file = isRoute ? resolve(root, 'index.html') : resolve(root, '.' + url)
       const stat = file.startsWith(root + sep) ? statSync(file, { throwIfNoEntry: false }) : undefined
       if (!stat?.isFile()) { res.writeHead(404).end(); return }

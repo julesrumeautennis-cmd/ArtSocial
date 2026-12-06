@@ -1,4 +1,5 @@
 import { ROOM, WALLS, type Artwork, type Exhibition, type Placement, type RoomVersion, type Surface, type Wall } from './types.ts'
+import { hasWindowWall, LIGHT_HALL_GLASS, SALON_PENDANT_X, SALON_PLANTERS } from './rooms.ts'
 
 /** Dimensions in centimetres. Depth is measured from the installation plane into the room. */
 export const DEFAULT_LABEL_SIZE = { width: 30, height: 18 } as const
@@ -74,6 +75,24 @@ function volume(placement: Placement, artworks: Artwork[]): Volume {
   }
 }
 
+// The glass and its suspension occupy rotated footprints above the hanging floor.
+// Project the two rectangles onto their four horizontal axes, in centimetres.
+function glassClearanceTaken([[left, right], [, top], [near, far]]: Volume) {
+  const halfX = (right - left) / 2, halfZ = (far - near) / 2
+  return LIGHT_HALL_GLASS.some(p => {
+    const tilt = p.tilt * Math.PI / 180, yaw = p.yaw * Math.PI / 180
+    const halfPane = p.width * 50, halfDepth = p.height * 50 * Math.sin(tilt) + 0.6
+    if (top <= p.y * 100 - p.height * 50 * Math.cos(tilt) - 0.6 * Math.sin(tilt) + epsilon) return false
+    const dx = (left + right - ROOM.width) / 2 - p.x * 100
+    const dz = (near + far - ROOM.depth) / 2 - p.z * 100
+    const cos = Math.cos(yaw), sin = Math.sin(yaw), ac = Math.abs(cos), as = Math.abs(sin)
+    return Math.abs(dx) < halfX + halfPane * ac + halfDepth * as - epsilon
+      && Math.abs(dz) < halfZ + halfPane * as + halfDepth * ac - epsilon
+      && Math.abs(dx * cos - dz * sin) < halfPane + halfX * ac + halfZ * as - epsilon
+      && Math.abs(dx * sin + dz * cos) < halfDepth + halfX * as + halfZ * ac - epsilon
+  })
+}
+
 export function validatePlacement(candidate: Placement, artworks: Artwork[], placements: Placement[], roomVersion?: RoomVersion): string | null {
   if (candidate.surface !== 'floor' && !WALLS.includes(candidate.surface)) return 'Choose a gallery surface.'
   const art = artworks.find(item => item.id === candidate.artworkId)
@@ -103,11 +122,27 @@ export function validatePlacement(candidate: Placement, artworks: Artwork[], pla
   if (roomVersion === 'dulwich' && intersectsPassage(candidate, artworks)) {
     return 'Keep the doorway clear. Move the work to the wall beside or above it.'
   }
+  if (hasWindowWall(roomVersion, candidate.surface)) return 'The west wall is glazed. Choose another wall for this work.'
+  if (roomVersion === 'light-hall' && glassClearanceTaken(envelope)) return 'This work is too tall for the space below the suspended glass.'
+  if (roomVersion === 'salon' && envelope[1][1] > 372 + epsilon && SALON_PENDANT_X.some(x => {
+    const cx = ROOM.width / 2 + x * 100, cz = ROOM.depth / 2
+    const dx = Math.max(envelope[0][0] - cx, cx - envelope[0][1], 0)
+    const dz = Math.max(envelope[2][0] - cz, cz - envelope[2][1], 0)
+    return Math.hypot(dx, dz) < 37 - epsilon
+  })) return 'This work is too tall for the space below the pendant light.'
+  if (roomVersion === 'salon' && SALON_PLANTERS.some(p => {
+    const planter: Volume = [centred(p.x, p.width), [0, p.height], centred(p.y, p.depth)]
+    return overlaps(envelope, planter)
+  })) return 'Give the planter some space. Move the work clear of its footprint.'
   for (const other of others) {
     const neighbour = volume(other, artworks)
-    if (envelope.every(([lo, hi], axis) => Math.min(hi, neighbour[axis][1]) - Math.max(lo, neighbour[axis][0]) > epsilon)) {
+    if (overlaps(envelope, neighbour)) {
       return 'These works overlap. Their edges can touch.'
     }
   }
   return null
+}
+
+function overlaps(a: Volume, b: Volume) {
+  return a.every(([lo, hi], axis) => Math.min(hi, b[axis][1]) - Math.max(lo, b[axis][0]) > epsilon)
 }

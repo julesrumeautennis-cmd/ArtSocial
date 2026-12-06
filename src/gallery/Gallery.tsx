@@ -2,6 +2,8 @@ import { useEffect, useRef, useState } from 'react'
 import { ArrowDown, ArrowLeft, ArrowRight, ArrowUp, RotateCcw } from 'lucide-react'
 import { WALLS, type GalleryProps, type Surface } from '../core/types'
 import { GALLERY_PASSAGES, intersectsPassage, placementSize, surfaceSize } from '../core/layout'
+import { hasWindowWall, SALON_PLANTERS } from '../core/rooms'
+import type { RoomBuilder } from './roomContract'
 import { galleryEngine, type RuntimeProps } from './engine'
 import { installationGestures } from './installation'
 import { chambers, closedPassages } from './museumPlan'
@@ -53,10 +55,12 @@ function FlatElevation(props: RuntimeProps) {
       },
     })
   }, [surface, bounds.width, bounds.height])
-  const passage = GALLERY_PASSAGES[surface]
+  const passage = (!props.roomVersion || props.roomVersion === 'dulwich') ? GALLERY_PASSAGES[surface] : undefined
   const open = passage && (props.roomVersion === 'dulwich' || !props.placements.some(p => p.surface === surface && intersectsPassage(p, props.artworks)))
   return <div className="ag-flat-holder"><div ref={face} tabIndex={0} className="ag-flat-surface" aria-label={surfaceLabel(surface)} style={{ ...mainPigments, aspectRatio: bounds.width / bounds.height, width: 'min(94cqw, ' + 84 * bounds.width / bounds.height + 'cqh)' }}>
     {open && <div className="ag-flat-door" aria-label="Gallery passage" style={{ left: (passage.center - passage.width / 2) / bounds.width * 100 + '%', width: passage.width / bounds.width * 100 + '%', height: passage.height / bounds.height * 100 + '%' }}/>}
+    {hasWindowWall(props.roomVersion, surface) && <div className="ag-flat-glazing" aria-label="Windows"/>}
+    {props.roomVersion === 'salon' && surface === 'floor' && SALON_PLANTERS.map(p => <div key={p.y} className="ag-flat-planter" aria-label="Planter" style={{ left: (p.x - p.width / 2) / bounds.width * 100 + '%', top: (p.y - p.depth / 2) / bounds.height * 100 + '%', width: p.width / bounds.width * 100 + '%', height: p.depth / bounds.height * 100 + '%' }}/>)}
     {props.placements.filter(p => p.surface === surface).map(p => {
       const size = placementSize(p, props.artworks), work = props.artworks.find(w => w.id === p.artworkId)
       return <button key={p.id} className={work ? undefined : 'ag-plaque-button'} data-placement={p.id} draggable={false} aria-label={work?.title || p.text} onClick={e => { if (e.detail === 0 && !props.drawLabel) props.onPick?.(work?.id || p.id) }}
@@ -87,6 +91,7 @@ export function GalleryScene(props: RuntimeProps) {
   const [generation, retry] = useState(0)
   const [failure, setFailure] = useState('')
   const [loading, setLoading] = useState(true), [notice, setNotice] = useState('')
+  const [ready, setReady] = useState(false)
   const [hover, setHover] = useState<Surface>()
   const [viewIndex, setViewIndex] = useState(0), [studyKind, setStudyKind] = useState('')
   const art = props.artworks.find(w => w.id === props.activeArtworkId) || props.artworks[0]
@@ -100,29 +105,39 @@ export function GalleryScene(props: RuntimeProps) {
   useEffect(() => {
     const el = host.current
     if (!el || !rect.current) return
-    setFailure(''); setNotice(''); setLoading(true); setHover(undefined)
+    setFailure(''); setNotice(''); setLoading(true); setReady(false); setHover(undefined)
     const canvas = document.createElement('canvas')
     canvas.tabIndex = 0
     canvas.setAttribute('aria-label', props.mode === 'visit' ? 'Interactive gallery. Drag to look, use WASD or arrow keys to walk.' : props.mode === 'storage' ? 'Artwork in storage. Drag to orbit and scroll to zoom.' : props.mode === 'overview' ? 'Gallery overview. Drag to orbit and select a wall or the floor.' : surfaceLabel(props.mode === 'floor' ? 'floor' : (props.wall || 'north')) + ' layout')
     el.appendChild(canvas)
-    let runtime: Engine | null = null
-    try {
-      runtime = galleryEngine(canvas, rect.current, () => ({ ...current.current, storagePhoto: photo.current }), {
-        loading: setLoading, hover: setHover, error: setNotice, study: setStudyKind,
-        lost: () => { setLoading(false); setFailure('The 3D view was interrupted.') },
-      })
-      engine.current = runtime
-      setLoading(false)
-    } catch {
-      setFailure('3D is unavailable on this device.')
-      setLoading(false)
+    let active = true, runtime: Engine | null = null
+    const overlay = rect.current
+    const unavailable = () => {
+      if (active) { setFailure('3D is unavailable on this device.'); setLoading(false) }
     }
-    return () => { runtime?.dispose(); canvas.remove(); engine.current = null }
-  }, [props.mode, props.wall, closed, generation])
+    function setup(builder?: RoomBuilder) {
+      if (!active) return
+      try {
+        runtime = galleryEngine(canvas, overlay, () => ({ ...current.current, storagePhoto: photo.current }), {
+          loading: setLoading, hover: setHover, error: setNotice, study: setStudyKind,
+          lost: () => { setLoading(false); setFailure('The 3D view was interrupted.') },
+        }, builder)
+        engine.current = runtime
+        if (builder) runtime.refresh()
+        setReady(true); setLoading(runtime.loading)
+      } catch { unavailable() }
+    }
+    if (props.mode !== 'storage' && props.roomVersion === 'light-hall') {
+      void import('./lightHall').then(m => setup(m.buildLightHall), unavailable)
+    } else if (props.mode !== 'storage' && props.roomVersion === 'salon') {
+      void import('./salon').then(m => setup(m.buildSalon), unavailable)
+    } else setup()
+    return () => { active = false; runtime?.dispose(); canvas.remove(); engine.current = null }
+  }, [props.mode, props.wall, props.roomVersion, closed, generation])
   useEffect(() => {
     setNotice(''); setStudyKind('')
     engine.current?.refresh()
-  }, [props.artworks, props.placements, props.mode, props.wall, props.mode === 'storage' ? props.activeArtworkId : '', closed, generation])
+  }, [props.artworks, props.placements, props.mode, props.wall, props.roomVersion, props.mode === 'storage' ? props.activeArtworkId : '', closed, generation])
   useEffect(() => {
     if (intro.current && !props.intro) engine.current?.enter()
     if (props.paused) engine.current?.pause()
@@ -130,7 +145,7 @@ export function GalleryScene(props: RuntimeProps) {
   }, [props.paused, props.intro])
 
   const study = props.mode === 'storage' && art?.medium === 'sculpture' && (!art.model || !!studyKind || Boolean(notice))
-  return <div className={'ag-scene ag-mode-' + props.mode} data-gallery-mode={props.mode} data-gallery-renderer={failure ? '2d' : 'webgl'}>
+  return <div className={'ag-scene ag-mode-' + props.mode} data-gallery-mode={props.mode} data-gallery-room={props.mode === 'storage' ? undefined : props.roomVersion || 'dulwich'} data-gallery-renderer={failure ? '2d' : ready ? 'webgl' : 'loading'}>
     <div className="ag-host" ref={host} hidden={!!failure} />
     <div className="ag-draw-rectangle" ref={rect} aria-hidden="true"/>
     {failure && <><FlatView {...props} storagePhoto={storagePhoto}/><div className="ag-fallback-note" role="status">{failure} <button onClick={() => retry(n => n + 1)}><RotateCcw size={13}/> Retry 3D</button></div></>}

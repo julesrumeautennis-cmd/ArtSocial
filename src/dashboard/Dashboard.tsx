@@ -1,6 +1,6 @@
 import { useEffect, useId, useLayoutEffect, useRef, useState } from 'react'
 import type { ChangeEvent, FormEvent } from 'react'
-import { ArrowDownWideNarrow, ArrowRight, ArrowUpRight, Camera, Check, ChevronLeft, ChevronRight, Compass, Eye, FileText, Globe, House, Image as ImageIcon, Mail, Pencil, Plus, Search, UserRound, X } from 'lucide-react'
+import { Archive, ArrowDownWideNarrow, ArrowRight, ArrowUpRight, Camera, Check, ChevronLeft, ChevronRight, Compass, Eye, FileText, Globe, House, Image as ImageIcon, Mail, Pencil, Plus, Search, UserRound, X } from 'lucide-react'
 import type { DashboardProps, Exhibition, Profile } from '../core/types'
 import { uploadAsset } from '../core/api'
 import './dashboard.css'
@@ -18,9 +18,9 @@ function Brand() {
   return <><span className="ad-mark" aria-hidden="true"><i/><i/><i/></span><span>ArtSocial</span></>
 }
 
-function Cover({ exhibition, eager = false, showArtwork = false }: { exhibition: Exhibition, eager?: boolean, showArtwork?: boolean }) {
+function Cover({ exhibition, eager = false }: { exhibition: Exhibition, eager?: boolean }) {
   const work = exhibition.artworks.find(art => art.image)
-  const src = showArtwork && work ? work.image : exhibition.cover || work?.image
+  const src = exhibition.cover || work?.image
   return src ? <img className="ad-cover" src={src} alt="" loading={eager ? 'eager' : 'lazy'} /> : <span className="ad-cover ad-placeholder"><ImageIcon size={30} strokeWidth={1}/></span>
 }
 
@@ -48,15 +48,6 @@ function Featured({ entries, visit }: { entries: Exhibition[], visit: DashboardP
   </section>
 }
 
-function ExhibitionCard({ show, rank, onOpen }: { show: Exhibition, rank?: number, onOpen: () => void }) {
-  const infoId = useId()
-  return <article className="ad-card ad-visit-card">
-    <div className="ad-card-image"><Cover exhibition={show} showArtwork={!!rank}/>{rank && <span className="ad-rank">№ {String(rank).padStart(2, '0')}</span>}</div>
-    <div className="ad-card-text"><h3><button className="ad-card-trigger" data-return-key={'trending-' + show.id} aria-describedby={infoId} onClick={onOpen}><span className="ad-sr">Visit </span>{show.title}</button></h3><ArrowUpRight size={19}/></div>
-    <div id={infoId} className="ad-card-meta"><span>{show.artist}</span><span title={show.views.toLocaleString('en') + ' views'}><Eye size={14}/>{formatViews.format(show.views)} views</span></div>
-  </article>
-}
-
 function useGridColumns() {
   const [media] = useState(() => window.matchMedia('(max-width: 640px)'))
   const [columns, setColumns] = useState(media.matches ? 1 : 3)
@@ -69,10 +60,11 @@ function useGridColumns() {
   return columns
 }
 
-function ExploreCard({ show, visit, browseArtist, location, eager }: {
+function ExploreCard({ show, visit, browseArtist, location, eager, rank }: {
   show: Exhibition
   visit: DashboardProps['onVisit']
   eager: boolean
+  rank?: number
   location: 'explore' | 'profile'
   browseArtist?: (name: string) => void
 }) {
@@ -84,6 +76,7 @@ function ExploreCard({ show, visit, browseArtist, location, eager }: {
     <div className="ad-card ad-visit-card">
       <div className="ad-card-image">
         {work ? <img className="ad-cover" src={work.image} alt="" loading={eager ? 'eager' : 'lazy'}/> : <Cover exhibition={show} eager={eager}/>}
+        {rank !== undefined && <span className="ad-rank" aria-label={'Number ' + rank + ' by visits'}>№ {String(rank).padStart(2, '0')}</span>}
       </div>
       {work && <p id={workId} className="ad-work-caption">{work.title}</p>}
       <div className="ad-card-text"><Heading><button className="ad-card-trigger" data-return-key={location + '-' + show.id} aria-describedby={work ? workId + ' ' + infoId : infoId} onClick={() => visit(show.id)}><span className="ad-sr">Visit </span>{show.title}</button></Heading><ArrowUpRight size={19}/></div>
@@ -157,7 +150,7 @@ function Explore({ entries, visit }: { entries: Exhibition[], visit: DashboardPr
     <label className="ad-sort"><ArrowDownWideNarrow size={16}/><select aria-label="Sort exhibitions" value={sort} onChange={e => setSort(e.target.value)}><option value="trending">Most viewed</option><option value="recent">Recently updated</option></select></label></div>
     {artist && <button className="ad-button ad-outline ad-artist-filter" onClick={clearArtist} aria-label={`Clear artist filter for ${artist}`}>{artist}<X size={15}/></button>}
     <p className="ad-count" role="status">{results.length} {results.length === 1 ? 'exhibition' : 'exhibitions'}{artist && ` by ${artist}`}</p>
-    {results.length ? <div className="ad-grid">{results.map((show, index) => <ExploreCard eager={index < columns} key={show.id} show={show} visit={visit} location="explore"
+    {results.length ? <div className="ad-grid">{results.map((show, index) => <ExploreCard eager={index < columns} key={show.id} show={show} visit={visit} location="explore" rank={sort === 'trending' && !term && !artist ? index + 1 : undefined}
       browseArtist={!artist && (artistCounts.get(artistKey(show.artist)) ?? 0) > 1 ? browseArtist : undefined}/>)}</div>
       : <div className="ad-empty"><h2>{(term || artist) ? 'No matching exhibitions.' : 'No exhibitions yet.'}</h2>{term && <button className="ad-link" onClick={() => { setQuery(''); search.current?.focus() }}>Clear search <X size={15}/></button>}</div>}
   </>
@@ -262,6 +255,7 @@ function Portfolio(props: DashboardProps) {
   }, [editing])
   const [manageOpen, setManageOpen] = useState(() => /^profile-(visit|edit)-/.test(history.state?.dashboardView?.focus || ''))
   const { profile } = props
+  const works = props.mine.flatMap(show => show.artworks)
   const owned = new Set(props.mine.map(item => item.id))
   const exhibitions = props.published.filter(item => owned.has(item.id) && item.status === 'published')
     .sort((a, b) => b.updatedAt.localeCompare(a.updatedAt))
@@ -271,6 +265,12 @@ function Portfolio(props: DashboardProps) {
       : <p className="ad-bio">{profile.bio}</p>)}
     <div className="ad-social">{webLink(profile.website) && <a href={webLink(profile.website)} target="_blank" rel="noreferrer"><Globe/> Website</a>}{webLink(profile.cv) && <a href={webLink(profile.cv)} target="_blank" rel="noreferrer"><FileText/> View CV</a>}{Array.from(new Set(profile.socials?.map(webLink))).filter((url): url is string => Boolean(url)).map(url => <a key={url} href={url} target="_blank" rel="noreferrer"><ArrowUpRight/>{new URL(url).hostname.replace(/^www\./, '')}</a>)}{profile.email && <a href={'mailto:' + profile.email}><Mail/> Email artist</a>}</div></div>
     <button ref={editButton} className="ad-button ad-outline" onClick={() => setEditing(true)}><Pencil size={14}/> Edit profile</button></section>
+    <button className="ad-storage-door" data-return-key="profile-storage" onClick={props.onStorage} aria-label="Your Storage" aria-describedby="ad-storage-count">
+      <span className="ad-storage-icon"><Archive size={23} strokeWidth={1.3}/></span>
+      <span className="ad-storage-copy"><strong>Your Storage</strong><small id="ad-storage-count">Private collection · {works.length} {works.length === 1 ? 'work' : 'works'}</small></span>
+      <span className="ad-storage-preview" aria-hidden="true">{works.filter(w => w.image).slice(0, 3).map((work, i) => <img key={i} src={work.image} alt="" loading="lazy"/>)}</span>
+      <ArrowRight size={20} aria-hidden="true"/>
+    </button>
     <section className="ad-section ad-portfolio-works"><div className="ad-section-head"><h2>Published exhibitions</h2></div>
       {exhibitions.length ? <div className="ad-grid">{exhibitions.map((show, index) => <ExploreCard eager={index < columns} key={show.id} show={show} visit={props.onVisit} location="profile"/>)}</div>
         : <div className="ad-empty"><h3>No published exhibitions yet.</h3><p>{props.canCreate ? 'Publish an exhibition from your studio to show its work here.' : 'Publish from your studio on a computer to show your work here.'}</p></div>}
@@ -283,7 +283,6 @@ export default function Dashboard(props: DashboardProps) {
   const { page, published, onVisit, onNavigate } = props
   const entries = published.filter(show => show.status === 'published')
   const draft = props.canCreate && props.mine.filter(item => item.status === 'draft').sort((a, b) => b.updatedAt.localeCompare(a.updatedAt))[0]
-  const trending = [...entries].sort((a, b) => b.views - a.views).slice(0, 3)
   function navigate(next: DashboardProps['page']) { onNavigate(next); window.scrollTo(0, 0) }
   return <div className="ad-dashboard" id="gallery-top">
     <header className="ad-header"><div className="ad-header-inner">
@@ -297,9 +296,8 @@ export default function Dashboard(props: DashboardProps) {
         <button className="ad-button ad-dark" data-return-key={'resume-' + draft.id} onClick={() => props.onEdit(draft.id)}>Resume draft <ArrowRight size={15}/></button>
       </aside>}
       <Featured entries={entries} visit={onVisit}/>
-      <section className="ad-section"><div className="ad-section-head"><div><h2>Trending exhibitions</h2></div><button className="ad-link" onClick={() => navigate('explore')}>Explore all <ArrowRight size={16}/></button></div>
-      {trending.length ? <div className="ad-grid">{trending.map((show, i) => <ExhibitionCard key={show.id} show={show} rank={i+1} onOpen={() => onVisit(show.id)}/>)}</div> : <p className="ad-count">No exhibitions yet.</p>}</section>
       {props.mine.length > 0 && <Collection {...props}/>}
+      <div className="ad-discover-link"><button className="ad-link" onClick={() => navigate('explore')}>Explore all exhibitions <ArrowRight size={16}/></button></div>
     </> : page === 'explore' ? <Explore entries={entries} visit={onVisit}/> : <Portfolio {...props}/>}</main>
     <footer className="ad-footer"><button className="ad-link" onClick={() => {
       document.querySelector<HTMLButtonElement>('.ad-nav [aria-current="page"]')?.focus({ preventScroll: true })

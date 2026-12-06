@@ -5,6 +5,7 @@ import { editKey, getProfile, listMine, newDraft, saveMine, saveProfile } from '
 import type { DashboardProps, Exhibition, Profile } from './core/types'
 
 const Studio = lazy(() => import('./studio/Studio'))
+const ArtistStorage = lazy(() => import('./studio/ArtistStorage'))
 const Visit = lazy(() => import('./gallery/Visit'))
 const desktopQuery = '(min-width: 900px) and (any-pointer: fine)'
 const dashboardPaths = new Set(['/', '/explore', '/profile'])
@@ -49,7 +50,7 @@ export default function App() {
   const dashboardReady = loaded || mine.length > 0
   useEffect(() => {
     const section = path.split('/')[1]
-    const titles: Record<string, string> = { '': 'Home', explore: 'Explore', profile: 'Profile', studio: 'Artist studio', visit: 'Exhibition' }
+    const titles: Record<string, string> = { '': 'Home', explore: 'Explore', profile: 'Profile', studio: 'Artist studio', storage: 'Your Storage', visit: 'Exhibition' }
     document.title = (titles[section] || 'Page unavailable') + ' · ArtSocial'
   }, [path])
   useLayoutEffect(() => {
@@ -91,8 +92,9 @@ export default function App() {
       const trigger = document.activeElement?.closest<HTMLElement>('[data-return-key]')
       history.replaceState({ ...history.state, dashboardView: { scroll: window.scrollY, focus: trigger?.dataset.returnKey } }, '')
     }
-    const workspace = url.startsWith('/visit/') || url.startsWith('/studio/')
-    const next = { fromDashboard: workspace && (fromDashboard || (replace && history.state?.fromDashboard === true)) }
+    const workspace = url === '/storage' || url.startsWith('/visit/') || url.startsWith('/studio/')
+    const next = { fromDashboard: workspace && (fromDashboard || (replace && history.state?.fromDashboard === true)),
+      fromStorage: workspace && (currentPath() === '/storage' || (replace && history.state?.fromStorage === true)) }
     if (replace) history.replaceState(next, '', url)
     else history.pushState(next, '', url)
     restoreView.current = true
@@ -100,8 +102,8 @@ export default function App() {
     window.scrollTo(0, 0)
   }, [])
   const exitWorkspace = useCallback(() => {
-    if (history.state?.fromDashboard) history.back()
-    else navigate('/', true)
+    if (history.state?.fromDashboard || history.state?.fromStorage) history.back()
+    else navigate(currentPath() === '/storage' ? '/profile' : '/', true)
   }, [navigate])
   const edit = (id: string) => navigate('/studio/' + id)
   const visit = (id: string) => navigate('/visit/' + id)
@@ -124,9 +126,15 @@ export default function App() {
     try { saveProfile(next); setProfile(next) }
     catch { setNotice('Your profile could not be saved in this browser.') }
   }
+  const createExhibition = () => {
+    const draft = newDraft(profile)
+    persist(draft)
+    edit(draft.id)
+  }
   let content
   const [section, id] = path.split('/').slice(1)
   if (section === 'visit' && id) content = <PublicVisit key={id} id={id} onExit={exitWorkspace} onCount={updateCount} />
+  else if (path === '/storage') content = <ArtistStorage exhibitions={mine} onSave={persist} onExit={exitWorkspace} onCreate={createExhibition} canEdit={canCreate}/>
   else if (section === 'studio' && id) {
     const draft = mine.find(item => item.id === id)
     if (!canCreate) content = <Message title="Visit on the go" detail="Open the studio on a computer to create and install your exhibition." action={exitWorkspace} label="Back to galleries" />
@@ -137,7 +145,7 @@ export default function App() {
     content = !loaded && !mine.length ? <Message title="Opening ArtSocial…" /> :
       <Dashboard page={page} mine={mine} published={published} profile={profile} canCreate={canCreate}
         onNavigate={page => navigate(page === 'home' ? '/' : '/' + page)}
-        onCreate={() => { const draft = newDraft(profile); persist(draft); edit(draft.id) }}
+        onCreate={createExhibition} onStorage={() => navigate('/storage')}
         onEdit={edit} onVisit={visit} onProfileSave={updateProfile} />
   } else content = <Message title="Page unavailable" action={exitWorkspace} label="Back to galleries" />
   return <><Suspense fallback={<Message title="Opening the gallery…" />}>{content}</Suspense>{notice && <div className="app-notice" role="alert">

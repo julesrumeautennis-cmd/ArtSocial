@@ -11,12 +11,12 @@
     },
     {
       "id": "product:reserve",
-      "label": "Editable reserve",
+      "label": "Private artwork storage",
       "file_type": "concept",
       "source_file": "docs/architecture.md",
       "source_location": "First release",
-      "summary": "Artists can orbit works and edit catalogue details in the reserve.",
-      "implementation": "src/gallery/works.ts"
+      "summary": "Profile storage aggregates every work in the local exhibition copies. The studio scopes the same collection view to one exhibition. A selected work can be inspected and edited in its owning working copy.",
+      "implementation": "src/studio/StorageCollection.tsx"
     },
     {
       "id": "product:editor",
@@ -38,12 +38,12 @@
     },
     {
       "id": "product:room",
-      "label": "Measured exhibition room",
+      "label": "Gallery room selection and mounting envelope",
       "file_type": "concept",
       "source_file": "src/core/types.ts",
       "source_location": "ROOM and Placement",
-      "summary": "The 1200 × 850 × 420 cm central bay has three versioned passages. Older placements can use an infill panel.",
-      "implementation": "src/core/layout.ts"
+      "summary": "Dulwich Gallery, Light Hall and Garden Salon share a measured mounting envelope. Each version has its own glazing, architecture and visitor bounds. Room changes revalidate all existing placements.",
+      "implementation": "src/core/rooms.ts"
     },
     {
       "id": "product:windows",
@@ -201,6 +201,24 @@
       "source_location": "jobs.deliver",
       "summary": "A verified push to main publishes revision and latest image tags to GitHub Container Registry.",
       "implementation": "Dockerfile"
+    },
+    {
+      "id": "product:light_hall",
+      "label": "Light Hall",
+      "file_type": "concept",
+      "source_file": "docs/architecture.md",
+      "source_location": "Geometry and fidelity",
+      "summary": "The Shape of Light features a limestone hall with clerestories, amber glass and a Museumplein facade.",
+      "implementation": "src/gallery/lightHall/index.ts"
+    },
+    {
+      "id": "product:salon",
+      "label": "Garden Salon",
+      "file_type": "concept",
+      "source_file": "docs/architecture.md",
+      "source_location": "Geometry and fidelity",
+      "summary": "Studies in Stillness features a vaulted salon with diamond glazing, plants and a woven rug.",
+      "implementation": "src/gallery/salon/index.ts"
     }
   ],
   "edges": [
@@ -369,6 +387,20 @@
       "source": "product:studio",
       "target": "product:sizing",
       "relation": "uses when reviewing flat works",
+      "confidence": "EXTRACTED",
+      "source_file": "docs/architecture.md"
+    },
+    {
+      "source": "product:room",
+      "target": "product:light_hall",
+      "relation": "provides the mounting contract for",
+      "confidence": "EXTRACTED",
+      "source_file": "docs/architecture.md"
+    },
+    {
+      "source": "product:room",
+      "target": "product:salon",
+      "relation": "provides the mounting contract for",
       "confidence": "EXTRACTED",
       "source_file": "docs/architecture.md"
     }

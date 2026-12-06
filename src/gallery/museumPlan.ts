@@ -25,7 +25,7 @@ export const opposite: Record<Wall, Wall> = { north: 'south', south: 'north', ea
 
 export function closedPassages(props: Pick<GalleryProps, 'roomVersion' | 'placements' | 'artworks'>) {
   const closed = new Set<Wall>()
-  if (props.roomVersion !== 'dulwich') {
+  if (props.roomVersion === undefined) {
     for (const p of props.placements) {
       if (p.surface !== 'floor' && intersectsPassage(p, props.artworks)) closed.add(p.surface)
     }
