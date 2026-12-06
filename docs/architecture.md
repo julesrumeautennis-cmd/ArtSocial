@@ -24,6 +24,8 @@ The three doorways are defined in `src/core/layout.ts`. New and curated exhibiti
 
 Wall coordinates measure from the viewer’s left and from the floor. A sculpture footprint uses width and depth. Frames fit inside their installation envelope. Both browser and server check the measured three-dimensional envelopes. Edges can touch. The visitor introduction renders the installed exhibition itself.
 
+Wall text is mounted on a translucent museum label. A new label starts at 30 × 18 cm. When the artist selects a hanging, the editor proposes a 12 cm gap beside it, favouring the right side. Drawing a rectangle sets the label’s exact size. Each saved placement keeps its original text, line breaks, dimensions and coordinates when the exhibition reopens. Visitors can read the full text by selecting a plaque in the room or a wall label in the Works catalogue. The placement takes inspiration from the labels mounted on display glass at Tochigi. [Tochigi Prefectural Museum of Fine Arts installation](https://www.yupo.com/en/case/tochigi_prefectural_museum_of_fine_arts/)
+
 Photographs retain their original files in measured frames. Paintings retain the colour image on a physical support and use a technique-dependent finish. An uploaded self-contained GLB supplies full sculpture geometry. For photography-only sculpture studies, plain backgrounds and additional views provide shape evidence. Unseen surfaces and depth inferred from images are approximate. A configured local Meshy integration supports detailed textured reconstruction from one to four views. The optional Meshy path requires a server-side key and artist action. A real scale model or scan remains available for works that need measured geometry.
 
 ## Storage and publication

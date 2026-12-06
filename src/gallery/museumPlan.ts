@@ -15,7 +15,7 @@ export interface Chamber {
 
 export const reveal = .57
 export const chambers: Chamber[] = [
-  { name: 'gallery', cx: 0, cz: 0, width: W, depth: D, spring: H, pigment: 0xe2d9c7, dado: 0xc9bdab },
+  { name: 'gallery', cx: 0, cz: 0, width: W, depth: D, spring: H, pigment: 0xeae5db, dado: 0xd5cdbf },
   { name: 'east', cx: W / 2 + reveal + 2.88, cz: 0, width: 5.76, depth: 6.12, spring: 3.78, pigment: 0xae7461, dado: 0x956656 },
   { name: 'west', cx: -W / 2 - reveal - 2.88, cz: 0, width: 5.76, depth: 6.12, spring: 3.78, pigment: 0xbd9786, dado: 0xab8a7b },
   { name: 'south', cx: 0, cz: D / 2 + reveal + 1.93, width: 4.6, depth: 3.86, spring: 3.12, pigment: 0xc9cfc3, dado: 0xaeb6a6 },

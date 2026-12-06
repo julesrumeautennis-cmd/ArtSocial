@@ -55,7 +55,9 @@ function placement(value: unknown): Placement {
   if (typeof r.x !== 'number' || typeof r.y !== 'number') return invalid('Check the installation position.')
   const base = { id: key(r.id), surface, x: r.x, y: r.y } as Placement
   if (r.artworkId) return { ...base, artworkId: key(r.artworkId) }
-  return { ...base, text: field(r.text, 2000, 'wall text', true), width: dimension(r.width), height: dimension(r.height) }
+  const text = r.text
+  if (typeof text !== 'string' || !text.trim() || text.length > 2000) return invalid('Check the wall label text.')
+  return { ...base, text, width: dimension(r.width), height: dimension(r.height) }
 }
 function publicProfile(value: unknown, exists: (uri: string) => boolean): Profile | undefined {
   if (!value) return

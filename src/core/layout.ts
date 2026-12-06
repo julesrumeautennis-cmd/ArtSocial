@@ -1,4 +1,8 @@
-import { ROOM, WALLS, type Artwork, type Placement, type RoomVersion, type Surface } from './types.ts'
+import { ROOM, WALLS, type Artwork, type Exhibition, type Placement, type RoomVersion, type Surface, type Wall } from './types.ts'
+
+/** Dimensions in centimetres. Depth is measured from the installation plane into the room. */
+export const DEFAULT_LABEL_SIZE = { width: 30, height: 18 } as const
+export const LABEL_DEPTH_CM = 0.3
 
 type Passage = { center: number; width: number; height: number }
 const axialPassage = { center: ROOM.depth / 2, width: 260, height: 320 }
@@ -22,6 +26,23 @@ export function placementSize(placement: Placement, artworks: Artwork[]) {
   }
 }
 
+export function suggestLabelPosition({ artworks, placements, roomVersion }: Pick<Exhibition, 'artworks' | 'placements' | 'roomVersion'>, wall: Wall, artworkId?: string): [number, number] {
+  const { width, height } = surfaceSize(wall)
+  const candidates: [number, number][] = []
+  const hanging = artworkId && placements.find(p => p.artworkId === artworkId && p.surface === wall)
+  if (hanging) {
+    const offset = placementSize(hanging, artworks).width / 2 + 12 + DEFAULT_LABEL_SIZE.width / 2
+    const halfHeight = DEFAULT_LABEL_SIZE.height / 2
+    const y = Math.max(halfHeight, Math.min(height - halfHeight, hanging.y - 10))
+    candidates.push([hanging.x + offset, y], [hanging.x - offset, y])
+  }
+  const centre: [number, number] = [width / 2, 145]
+  candidates.push(centre, [width / 4, 145], [3 * width / 4, 145])
+  return candidates.find(([x, y]) => validatePlacement(
+    { id: '', surface: wall, x, y, ...DEFAULT_LABEL_SIZE }, artworks, placements, roomVersion,
+  ) === null) ?? centre
+}
+
 type Interval = [number, number]
 type Volume = [Interval, Interval, Interval]
 const centred = (at: number, span: number): Interval => [at - span / 2, at + span / 2]
@@ -41,7 +62,7 @@ function volume(placement: Placement, artworks: Artwork[]): Volume {
   const work = artworks.find(a => a.id === placement.artworkId)
   const width = work?.width ?? placement.width ?? 0
   const height = work?.height ?? placement.height ?? 0
-  const depth = work ? work.depth ?? (work.medium === 'sculpture' ? width : 2.7) : 0.3
+  const depth = work ? work.depth ?? (work.medium === 'sculpture' ? width : 2.7) : LABEL_DEPTH_CM
   const { x, y } = placement
   // West-to-east, vertical, north-to-south, in centimetres.
   switch (placement.surface) {

@@ -2,6 +2,8 @@ import * as THREE from 'three'
 import { estimateStudy } from './silhouette'
 import type { Artwork, GalleryProps, Placement, Surface } from '../core/types'
 import { box, disposeObject, surfacePoint, wallAngle } from './space'
+import { museumLabel } from './museumLabel'
+import { hasLabelText } from './labelTypography'
 
 const mat = (color: number, roughness = .7) => new THREE.MeshStandardMaterial({ color, roughness })
 const plane = (width: number, height: number, material: THREE.Material) => new THREE.Mesh(new THREE.PlaneGeometry(width, height), material)
@@ -323,6 +325,8 @@ export function buildWorks(props: GalleryProps, ctx: LoadContext, storagePhoto?:
   const placements: Placement[] = storage
     ? selected ? [{ id: 'study', surface: 'floor', x: 0, y: 0, artworkId: selected.id }] : []
     : props.placements
+  const labelCount = placements.filter(hasLabelText).length
+  const labelPixels = Math.min(1200, ctx.textureLimit ?? 1200, Math.floor(Math.sqrt(6e6 / Math.max(1, labelCount))))
   for (const p of placements) {
     if (props.mode === 'wall' && p.surface !== (props.wall || 'north')) continue
     if (props.mode === 'floor' && p.surface !== 'floor') continue
@@ -351,8 +355,11 @@ export function buildWorks(props: GalleryProps, ctx: LoadContext, storagePhoto?:
       } else if (work.medium !== 'sculpture') item.position.y = h / 2
       item.userData.artworkId = work.id
     } else if (p.text) {
-      item = caption(p.text, metres(p.width, .55), metres(p.height, .2))
-      item.position.copy(surfacePoint(p.surface, p.x, p.y, .0025))
+      const label = museumLabel(p.text, metres(p.width, .55), metres(p.height, .2), p.surface, { ...ctx, textureLimit: labelPixels })
+      label.mountAt(p.x, p.y)
+      item = label.group
+      item.userData.mountLabel = label.mountAt
+      item.position.copy(surfacePoint(p.surface, p.x, p.y))
       if (p.surface === 'floor') item.rotation.x = -Math.PI / 2
       else item.rotation.y = wallAngle[p.surface]
     } else continue

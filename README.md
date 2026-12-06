@@ -24,7 +24,7 @@ The production server defaults to port 4173. Its SQLite store under `.art-social
 
 ## Fidelity
 
-Photos and paintings start with a 70 cm long side. Change either dimension to resize the whole frame proportionally. Drag works from the library onto a wall, then drag them directly on the wall to adjust the hang. Open **Text** to add a label or **Position** for precise coordinates. The exhibition room follows the axial plan of the Dulwich Picture Gallery. [Architect’s drawing](https://collections.soane.org/ARC15718)
+Photos and paintings start with a 70 cm long side. Change either dimension to resize the whole frame proportionally. Drag works from the library onto a wall, then drag them directly on the wall to adjust the hang. Open **Position** for precise coordinates. Under **Text**, choose **Add museum label** for a 30 × 18 cm glass plaque beside the selected work, or **Draw label** to set its size on the wall. Visitors can tap a plaque to read it. The exhibition room follows the axial plan of the Dulwich Picture Gallery. [Architect’s drawing](https://collections.soane.org/ARC15718)
 
 Paintings and photographs use the original upload as the colour image with a measured support and a finish chosen from the medium. A sculpture can use an embedded GLB, a plain-background front view and an optional side view. Photo-derived volumes estimate hidden geometry. The artist can inspect the result in storage before installing it.
 

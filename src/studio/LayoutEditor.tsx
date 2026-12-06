@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { ArrowLeft, ArrowRight, Eye, GripVertical, Minus, Plus, Type, X } from 'lucide-react'
 import Gallery from '../gallery/Gallery'
-import { surfaceSize, validatePlacement } from '../core/layout'
+import { DEFAULT_LABEL_SIZE, suggestLabelPosition, surfaceSize, validatePlacement } from '../core/layout'
 import { ITEM_MIME, WALLS, type Artwork, type Exhibition, type Placement, type Surface } from '../core/types'
 import { formatDimension, itemId, surfaceName, type SaveChanges } from './shared'
 
@@ -82,7 +82,7 @@ export default function LayoutEditor({ exhibition, surface, save, onSurface, onO
     if (!artwork && !previous?.text) return
     const next = { ...(previous || { id: itemId(), artworkId }), surface: target, x, y }
     if (!storePlacement(next)) return
-    setNotice((artwork?.title || 'Wall text') + ' positioned.')
+    setNotice((artwork?.title || 'Museum label') + ' positioned.')
     if (artwork) {
       onSelect(artwork.id)
       setCoords([String(x), String(y)])
@@ -108,13 +108,16 @@ export default function LayoutEditor({ exhibition, surface, save, onSurface, onO
     setBox({ id: p.id, x: String(p.x), y: String(p.y), width: String(p.width ?? 100), height: String(p.height ?? 40), text: p.text ?? '' })
   }
   function newBox(start?: [number, number], end?: [number, number]) {
-    const [cx, cy] = center(surface)
+    if (surface === 'floor') return
     const drawn = start && end
+    const [x, y] = drawn
+      ? [(start[0] + end[0]) / 2, (start[1] + end[1]) / 2]
+      : suggestLabelPosition(exhibition, surface, selected)
     openBox({
       id: itemId(), surface,
-      x: drawn ? (start[0] + end[0]) / 2 : cx, y: drawn ? (start[1] + end[1]) / 2 : cy,
-      width: drawn ? Math.max(1, Math.abs(start[0] - end[0])) : 100,
-      height: drawn ? Math.max(1, Math.abs(start[1] - end[1])) : 40,
+      x, y,
+      width: drawn ? Math.abs(start[0] - end[0]) : DEFAULT_LABEL_SIZE.width,
+      height: drawn ? Math.abs(start[1] - end[1]) : DEFAULT_LABEL_SIZE.height,
     })
   }
   function remove(id: string) {
@@ -127,7 +130,7 @@ export default function LayoutEditor({ exhibition, surface, save, onSurface, onO
         onPick={pick} onPlace={place}
         onDrawLabel={(s, a, b) => { if (s === surface && drawing) newBox(a, b) }} />
       <div className="as-floating-tools"><button className="as-chip" onClick={onOverview}><ArrowLeft size={15} /> Overview</button><button className="as-chip" onClick={onPreview}><Eye size={16} /> Step back</button></div>
-      {drawing && <div className="as-canvas-hint">Drag across the wall to draw a text box.</div>}
+      {drawing && <div className="as-canvas-hint">Drag on the wall to size the label.</div>}
       {feedback && <p className="as-placement-error" role="alert">{feedback}</p>}
     </div>
     <aside className="as-inspector">
@@ -155,20 +158,31 @@ export default function LayoutEditor({ exhibition, surface, save, onSurface, onO
         }}>Text {textOpen ? <Minus size={15} /> : <Plus size={15} />}</button></h2>
         <div id="as-text-controls" className="as-section-content" hidden={!textOpen}>
           {labels.map(p => <button className="as-label-row" key={p.id} onClick={() => openBox(p)} draggable onDragStart={e => startDrag(e.dataTransfer, p.id)}><Type size={14} /><span>{p.text}</span><GripVertical size={14} /></button>)}
-          {!box && <div className="as-row"><button className="as-quiet" aria-pressed={drawing} onClick={() => { setDrawing(!drawing); onSelect(''); setFeedback(''); setNotice('') }}>{drawing ? 'Cancel drawing' : 'Draw text box'}</button><button className="as-link" onClick={() => newBox()}>Enter size</button></div>}
+          {!box && <div className="as-row">
+            {!drawing && <button className="as-quiet" onClick={() => newBox()}>Add museum label</button>}
+            <button className="as-link" aria-pressed={drawing} onClick={() => {
+              setDrawing(!drawing)
+              onSelect('')
+              setFeedback('')
+              setNotice('')
+            }}>{drawing ? 'Cancel drawing' : 'Draw label'}</button>
+          </div>}
           {box && <form className="as-box-form" onSubmit={e => {
             e.preventDefault()
-            if (!box.text.trim()) { setFeedback('Write some wall text first.'); return }
-            if (storePlacement({ id: box.id, surface, x: Number(box.x), y: Number(box.y), width: Number(box.width), height: Number(box.height), text: box.text.trim() })) {
+            if (!box.text.trim()) { setFeedback('Enter the label text.'); return }
+            if (storePlacement({ id: box.id, surface, x: Number(box.x), y: Number(box.y), width: Number(box.width), height: Number(box.height), text: box.text })) {
               setBox(null)
-              setNotice('Wall text saved.')
+              setNotice('Label saved.')
               textToggle.current?.focus()
             }
           }}>
-            <label>Text<textarea maxLength={2000} autoFocus required value={box.text} rows={3} onChange={e => setBox({ ...box, text: e.target.value })} /></label>
+            <div>
+              <label htmlFor="as-label-text">Label text</label>
+              <textarea id="as-label-text" maxLength={2000} autoFocus required value={box.text} rows={3} onChange={e => setBox({ ...box, text: e.target.value })} />
+            </div>
             <div className="as-pair">{(['x', 'y', 'width', 'height'] as const).map((k, i) => <label key={k}>{['From left', 'Above floor', 'Width', 'Height'][i]} (cm)<input required min={i > 1 ? 0.01 : undefined} step="any" type="number" value={box[k]} onChange={e => setBox({ ...box, [k]: e.target.value })} /></label>)}</div>
-            <div className="as-row"><button className="as-quiet">Save text</button><button className="as-icon" type="button" aria-label="Cancel wall text" onClick={() => { setBox(null); setFeedback(''); textToggle.current?.focus() }}><X size={16} /></button></div>
-            {labels.some(p => p.id === box.id) && <button className="as-link" type="button" onClick={() => remove(box.id)}>Remove text</button>}
+            <div className="as-row"><button className="as-quiet">Save label</button><button className="as-icon" type="button" aria-label="Cancel label" onClick={() => { setBox(null); setFeedback(''); textToggle.current?.focus() }}><X size={16} /></button></div>
+            {labels.some(p => p.id === box.id) && <button className="as-link" type="button" onClick={() => { remove(box.id); textToggle.current?.focus() }}>Remove label</button>}
           </form>}
         </div>
       </section>}

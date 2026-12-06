@@ -4,12 +4,10 @@ import type { Wall } from '../core/types'
 import { cellRect, course, Faces, panel, tint, type V3 } from './museumGeometry'
 import { lightwell, daylight, windowLight } from './museumLight'
 import { opposite, reveal, type Chamber } from './museumPlan'
-import { wallAngle } from './space'
+import { plasterZ, wallAngle } from './space'
 import { interiorGlass } from './museumGlass'
 import { windowApron } from './museumGarden'
 
-// The plaster and all trim below 4.2 m sit behind the measured hanging plane.
-const plasterZ = -.065
 interface Opening {
   center: number
   radius: number

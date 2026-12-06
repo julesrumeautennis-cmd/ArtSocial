@@ -1,8 +1,9 @@
 import { formatCentimetres } from '../core/artwork-size'
-import { useEffect, useRef, useState } from 'react'
+import { Fragment, useEffect, useRef, useState } from 'react'
 import { ArrowLeft, ArrowRight, ArrowUpRight, BookOpen, ChevronLeft, ChevronRight, Hand, Link2, UserRound, X } from 'lucide-react'
 import type { Artwork, Profile, VisitProps } from '../core/types'
 import { GalleryScene } from './Gallery'
+import { hasLabelText, labelParagraphs } from './labelTypography'
 import './gallery.css'
 
 function ArtRecord({ art, artist, onBack }: { art: Artwork, artist: string, onBack: () => void }) {
@@ -47,8 +48,14 @@ function ArtistRecord({ profile }: { profile: Profile }) {
   </div>
 }
 
+function WallLabelRecord({ text }: { text: string }) {
+  return <article className="ag-label-reading"><p>{labelParagraphs(text).map((line, i) =>
+    <Fragment key={i}><bdi className={'ag-print-' + line.role} dir={line.direction}>{line.text}</bdi>{line.separator}</Fragment>
+  )}</p></article>
+}
+
 export default function Visit({ exhibition, onExit, onEnter }: VisitProps) {
-  const [entered, setEntered] = useState(false), [panel, setPanel] = useState<'list' | 'work' | 'artist' | null>(null)
+  const [entered, setEntered] = useState(false), [panel, setPanel] = useState<'list' | 'work' | 'artist' | 'label' | null>(null)
   const [id, setId] = useState('')
   const [share, setShare] = useState<'copied' | 'manual' | null>(null)
   const url = new URL('/visit/' + encodeURIComponent(exhibition.id), location.origin).href
@@ -62,21 +69,37 @@ export default function Visit({ exhibition, onExit, onEnter }: VisitProps) {
     return () => clearTimeout(timer)
   }, [share])
   const dialog = useRef<HTMLDialogElement>(null), scene = useRef<HTMLDivElement>(null)
+  const catalogueEntry = useRef<string | null>(null)
   const installed = exhibition.artworks.filter(a => exhibition.placements.some(p => p.artworkId === a.id))
   const selected = installed.find(a => a.id === id)
+  const labels = exhibition.placements.filter(hasLabelText)
+  const label = panel === 'label' && labels.find(p => p.id === id)
   const count = installed.length + (installed.length === 1 ? ' work' : ' works')
   const open = !!panel
   useEffect(() => {
     if (open && !dialog.current?.open) dialog.current?.showModal()
     else if (!open && dialog.current?.open) dialog.current?.close()
   }, [open])
+  useEffect(() => {
+    if (panel === 'label') dialog.current?.querySelector<HTMLButtonElement>('.ag-close')?.focus()
+    if (panel === 'list' && catalogueEntry.current !== null) {
+      dialog.current?.querySelector<HTMLButtonElement>('[data-label-entry="' + CSS.escape(catalogueEntry.current) + '"]')?.focus()
+      catalogueEntry.current = null
+    }
+  }, [panel])
   function closePanel() {
+    if (panel === 'label' && catalogueEntry.current !== null) { setPanel('list'); return }
     setPanel(null)
-    if (entered) requestAnimationFrame(() => scene.current?.querySelector('canvas')?.focus({ preventScroll: true }))
+    if (entered) requestAnimationFrame(() => scene.current?.querySelector<HTMLCanvasElement>('.ag-host:not([hidden]) canvas')?.focus({ preventScroll: true }))
   }
   function pick(workId: string) { setId(workId); setPanel('work') }
+  function readLabel(placementId: string, fromCatalogue = false) {
+    catalogueEntry.current = fromCatalogue ? placementId : null
+    setId(placementId)
+    setPanel('label')
+  }
   return <main className={'ag-visit' + (entered ? ' ag-entered' : '')} ref={scene}>
-    <GalleryScene mode="visit" roomVersion={exhibition.roomVersion} artworks={exhibition.artworks} placements={exhibition.placements} intro={!entered} paused={!entered || open} onPick={pick}/>
+    <GalleryScene mode="visit" roomVersion={exhibition.roomVersion} artworks={exhibition.artworks} placements={exhibition.placements} intro={!entered} paused={!entered || open} onPick={pick} onReadLabel={readLabel}/>
     <div className="ag-topbar">
       <button className="ag-pill" onClick={onExit}><ArrowLeft size={17}/> Exit exhibition</button>
       <div className="ag-header-actions">
@@ -91,13 +114,19 @@ export default function Visit({ exhibition, onExit, onEnter }: VisitProps) {
       <p className="ag-byline">By {exhibition.artist || 'Independent artist'}</p></div>
       <div className="ag-intro-details">{exhibition.description && <p className="ag-intro-description">{exhibition.description}</p>}
       <button className="ag-enter" onClick={() => { setEntered(true); onEnter?.() }}>Enter gallery <ArrowRight size={17}/></button></div>
-    </section></div> : <div className="ag-walk-help"><Hand size={15}/><span className="ag-mouse-help">Drag to look · WASD or arrows to move · Click a work</span><span className="ag-touch-help">Swipe to look · Tap a work</span></div>}
-    <dialog ref={dialog} className="ag-dialog" aria-label={panel === 'work' && selected ? selected.title : panel === 'artist' ? 'About the artist' : 'Exhibition works'} onCancel={e => { e.preventDefault(); closePanel() }} onClick={e => { if (e.target === e.currentTarget) closePanel() }}>
-      {open && <div className="ag-dialog-body"><button className="ag-close" aria-label="Close artwork catalogue" onClick={closePanel}><X size={19}/></button>
-        {panel === 'artist' && exhibition.artistProfile ? <ArtistRecord profile={exhibition.artistProfile}/> : panel === 'work' && selected ? <ArtRecord key={selected.id} art={selected} artist={exhibition.artist} onBack={() => setPanel('list')}/> :
+    </section></div> : <div className="ag-walk-help"><Hand size={15}/><span className="ag-mouse-help">Drag to look · WASD or arrows to move · Click a work or label</span><span className="ag-touch-help">Swipe to look · Tap a work or label</span></div>}
+    <dialog ref={dialog} className="ag-dialog" aria-label={panel === 'label' ? 'Wall label' : panel === 'work' && selected ? selected.title : panel === 'artist' ? 'About the artist' : 'Exhibition works'} onCancel={e => { e.preventDefault(); closePanel() }} onClick={e => { if (e.target === e.currentTarget) closePanel() }}>
+      {open && <div className="ag-dialog-body"><button className="ag-close" aria-label={panel === 'label' ? 'Close wall label' : 'Close artwork catalogue'} onClick={closePanel}><X size={19}/></button>
+        {label ? <WallLabelRecord text={label.text}/> :
+          panel === 'artist' && exhibition.artistProfile ? <ArtistRecord profile={exhibition.artistProfile}/> : panel === 'work' && selected ? <ArtRecord key={selected.id} art={selected} artist={exhibition.artist} onBack={() => setPanel('list')}/> :
           <div className="ag-catalogue"><p className="ag-author">{exhibition.title}</p><h2>Exhibition works</h2>
             <div className="ag-catalogue-items">{installed.map(art => <button key={art.id} onClick={() => pick(art.id)}><img src={art.image} alt=""/><span><strong>{art.title}</strong><small>{art.texture || art.medium}</small></span><ArrowUpRight size={18}/></button>)}</div>
             {!installed.length && <p>No works have been installed yet.</p>}
+            {!!labels.length && <section className="ag-catalogue-labels" aria-label="Wall labels"><h3>Wall labels</h3>
+              {labels.map(p => <button key={p.id} data-label-entry={p.id} onClick={() => readLabel(p.id, true)}>
+                <span dir="auto">{labelParagraphs(p.text).find(line => line.text.trim())?.text || p.text}</span><ArrowUpRight aria-hidden="true" size={16}/>
+              </button>)}
+            </section>}
           </div>}
       </div>}
     </dialog>
