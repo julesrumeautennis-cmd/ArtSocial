@@ -23,3 +23,9 @@ The timber sash, stone sill, catch, exterior apron and glazed rebates are origin
 - **Plaster.** Rob Tuytel supplied the plaster scan. The whitewash texture grades its diffuse colour and blends in a small amount of the measured grazing-light relief. The normal map supplies grazing detail on the plaster, mouldings and sills. The gallery applies its room pigments separately. [White Plaster 02, Poly Haven](https://polyhaven.com/a/white_plaster_02)
 
 Poly Haven releases the panorama and all three surface assets under CC0. The scans are served locally. The installed artworks have separate sources and credits in their own collections. [Poly Haven asset licensing](https://polyhaven.com/license)
+
+## Glass wall labels
+
+The placement of lettering close to each work draws on the Tochigi Prefectural Museum of Fine Arts, which applied labels to its display-case glass. M-A-D’s donor recognition at the Manetti Shrem Museum uses screen-printed clear acrylic bars held off the wall at different depths. It informed the printed face and the space behind the plaque. [YUPO, Tochigi Prefectural Museum of Fine Arts](https://www.yupo.com/en/case/tochigi_prefectural_museum_of_fine_arts/) · [M-A-D, Manetti Shrem Museum](https://m-a-d.com/portfolio/manetti-shrem-museum/)
+
+The glass pane, polished edges, spacers and ink layout are original geometry and graphics made for ArtSocial. A standard plaque has 5 mm glass and four satin-metal fixings. On a plain wall the glass sits 14 mm off the plaster. A longer fixing clears raised mouldings. Each label uses its saved dimensions and the exhibiting artist’s text. Instrument Serif and DM Sans are served from the application’s local font collection.

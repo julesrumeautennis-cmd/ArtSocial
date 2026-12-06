@@ -1,20 +1,26 @@
-import type { Artwork, Exhibition, Wall } from './types.ts'
+import type { Artwork, Exhibition, Placement, Wall } from './types.ts'
+import { DEFAULT_LABEL_SIZE, suggestLabelPosition } from './layout.ts'
+
+const museum = 'Art Institute of Chicago'
 
 function study(id: number, title: string, credit: string, width: number, height: number, texture = 'Oil on canvas'): Artwork {
   return { id: String(id), title, medium: 'painting', image: '/demo/' + id + '.webp', width, height,
-    texture, description: credit + '. Collection of the Art Institute of Chicago.' }
+    texture, description: credit + '. Collection of the ' + museum + '.' }
 }
 
 function edition(id: string, title: string, artist: string, description: string, cover: number, artworks: Artwork[]): Exhibition {
   const walls: Wall[] = ['north', 'north', 'east', 'west']
   const x = [465, 735, 182, 190]
+  const first = artworks[0]
+  const placements: Placement[] = artworks.map((art, index) => art.mount === 'floor'
+    ? { id: 'place-' + art.id, artworkId: art.id, surface: 'floor', x: 820, y: 380 }
+    : { id: 'place-' + art.id, artworkId: art.id, surface: walls[index], x: x[index], y: 153 })
+  const [labelX, labelY] = suggestLabelPosition({ artworks, placements, roomVersion: 'dulwich' }, 'north', first.id)
+  const labelText = first.title + '\n' + first.description.replace('. Collection of the ' + museum + '.', '\n' + museum)
+  placements.push({ id: 'gallery-text', text: labelText, surface: 'north',
+    x: labelX, y: labelY, ...DEFAULT_LABEL_SIZE })
   return { id, roomVersion: 'dulwich', title, artist, description, cover: '/dashboard/exhibition-' + cover + '.webp', artworks, status: 'published',
-    views: 0, updatedAt: '2026-12-05T12:00:00Z', placements: [
-      ...artworks.map((art, index) => art.mount === 'floor'
-        ? { id: 'place-' + art.id, artworkId: art.id, surface: 'floor' as const, x: 820, y: 380 }
-        : { id: 'place-' + art.id, artworkId: art.id, surface: walls[index], x: x[index], y: 153 }),
-      { id: 'gallery-text', text: title, surface: 'north', x: 600, y: 166, width: 112, height: 37 },
-    ] }
+    views: 0, updatedAt: '2026-12-05T12:00:00Z', placements }
 }
 
 export const catalogue: Exhibition[] = [

@@ -28,6 +28,15 @@
       "implementation": "src/studio/LayoutEditor.tsx"
     },
     {
+      "id": "product:labels",
+      "label": "Glass museum wall label",
+      "file_type": "concept",
+      "source_file": "docs/architecture.md",
+      "source_location": "Geometry and fidelity",
+      "summary": "Museum labels are physical translucent plaques with independent text and stored dimensions. New numeric labels start at 30 × 18 cm beside a selected work when space permits. Visitors can open the full text.",
+      "implementation": "src/gallery/museumLabel.ts"
+    },
+    {
       "id": "product:room",
       "label": "Measured exhibition room",
       "file_type": "concept",
@@ -186,6 +195,20 @@
     }
   ],
   "edges": [
+    {
+      "source": "product:editor",
+      "target": "product:labels",
+      "relation": "creates and places",
+      "confidence": "EXTRACTED",
+      "source_file": "docs/architecture.md"
+    },
+    {
+      "source": "product:visit",
+      "target": "product:labels",
+      "relation": "opens for reading",
+      "confidence": "EXTRACTED",
+      "source_file": "docs/architecture.md"
+    },
     {
       "source": "product:room",
       "target": "product:windows",

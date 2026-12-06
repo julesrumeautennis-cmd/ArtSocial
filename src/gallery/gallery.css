@@ -33,6 +33,30 @@
 .ag-flat-works { align-content: center; overflow: auto; background: #f3f2ed; }
 .ag-flat-works button { border: 0; background: transparent; padding: 0; display: grid; grid-template-rows: minmax(0,1fr) auto; gap: 7px; width: min(28%, 250px); height: min(25vh, 240px); }
 .ag-flat-storage button { width: 70%; height: 72%; }
+.ag-mode-wall .ag-flat-surface {
+  background: linear-gradient(to top, var(--ag-dado) 0 16.6%, color-mix(in srgb, var(--ag-dado) 88%, #6a6358) 16.8%,
+    color-mix(in srgb, var(--ag-dado) 70%, white) 17.6%, var(--ag-dado) 18.4%, var(--ag-plaster) 18.6% 100%);
+}
+.ag-flat-surface .ag-plaque-button { background: transparent; }
+.ag-flat-plaque {
+  position: relative; display: block; width: 100%; height: 100%; border-radius: 1%;
+  background: linear-gradient(145deg, #f8fff447, #baccc14a 60%, #d0e0d43b);
+  box-shadow: inset 0 .6px .4px #ffffffe6, inset -.7px -.8px .6px #6d887bb3, .9px 1.4px 2px #49443740;
+}
+.ag-flat-plaque::after {
+  content: ''; position: absolute; inset: 0; pointer-events: none;
+  background:
+    radial-gradient(ellipse .9% 1.5% at 3.5% 5.5%, #b6b9ad 25%, #68746bd9 60%, transparent),
+    radial-gradient(ellipse .9% 1.5% at 96.5% 5.5%, #b6b9ad 25%, #68746bd9 60%, transparent),
+    radial-gradient(ellipse .9% 1.5% at 3.5% 94.5%, #b6b9ad 25%, #68746bd9 60%, transparent),
+    radial-gradient(ellipse .9% 1.5% at 96.5% 94.5%, #b6b9ad 25%, #68746bd9 60%, transparent);
+}
+.ag-flat-plaque canvas { display: block; width: 100%; height: 100%; }
+.ag-flat-works:not(.ag-flat-storage) { align-content: safe center; padding-block: 72px; }
+.ag-flat-label-holder { container-type: size; display: grid; place-items: center; min-height: 0; }
+.ag-flat-label-holder .ag-flat-plaque { width: auto; height: auto; max-width: 100cqw; max-height: 100cqh; }
+.ag-flat-label-holder canvas { width: auto; height: auto; max-width: 100cqw; max-height: 100cqh; }
+.ag-visit:has([data-gallery-renderer="2d"]) .ag-walk-help { display: none; }
 
 .ag-visit { position: fixed; z-index: 5; inset: 0; isolation: isolate; background: #e6e3dc; overflow: hidden; }
 .ag-visit :is(h1,h2,p) { margin: 0; }
@@ -62,6 +86,10 @@
 .ag-dialog { padding: 0; border: 1px solid #ffffffb3; border-radius: 19px; color: #252821; background: var(--ag-paper); max-width: min(880px, calc(100vw - 36px)); width: max-content; max-height: calc(100dvh - 50px); overflow: auto; box-shadow: 0 20px 100px #16171144; }
 .ag-dialog::backdrop { background: #23272175; backdrop-filter: blur(6px); }
 .ag-dialog-body { position: relative; }
+.ag-label-reading { width: min(490px, calc(100vw - 40px)); padding: 52px clamp(22px, 5vw, 42px) 38px; }
+.ag-label-reading p { max-height: calc(100dvh - 154px); overflow: auto; white-space: pre-wrap; overflow-wrap: anywhere; unicode-bidi: plaintext; color: #282b26; font: 400 16px/1.6 'DM Sans', sans-serif; }
+.ag-label-reading .ag-print-title { font: 400 29px/1.45 'Instrument Serif', Georgia, serif; }
+.ag-label-reading .ag-print-detail { font-weight: 550; }
 .ag-close, .ag-photo-steps button { width: 34px; height: 34px; border-radius: 50%; background: #fafbf3f0; color: var(--ag-ink); border: 1px solid #c9c9c0; display: grid; place-items: center; }
 .ag-close { position: absolute; top: 14px; right: 14px; z-index: 1; }
 .ag-record { display: grid; grid-template-columns: minmax(0,1.22fr) minmax(0,1fr); width: min(870px, calc(100vw - 40px)); }
@@ -83,6 +111,10 @@
 .ag-catalogue-items :is(strong,small) { display: block; }
 .ag-catalogue-items strong { font-size: 14px; }
 .ag-catalogue-items small { font-size: 12px; color: #60655b; margin-top: 3px; }
+.ag-catalogue-labels h3 { margin: 26px 0 8px; font: 400 23px/1.2 'Instrument Serif', Georgia, serif; }
+.ag-catalogue-labels button { width: 100%; display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 10px 0; background: none; border: 0; border-top: 1px solid #d7d8ce; text-align: start; }
+.ag-catalogue-labels button span { overflow: hidden; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow-wrap: anywhere; }
+.ag-catalogue-labels svg { flex-shrink: 0; }
 .ag-portrait { width: 72px; height: 72px; border-radius: 50%; object-fit: cover; margin-bottom: 14px; }
 .ag-artist-links { flex-wrap: wrap; gap: 18px; }
 @media (pointer:coarse), (max-width: 760px) {

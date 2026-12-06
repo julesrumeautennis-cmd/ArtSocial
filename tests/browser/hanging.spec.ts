@@ -2,6 +2,15 @@ import { test, expect, type Page } from '@playwright/test'
 import { catalogue } from '../../src/core/catalogue'
 import type { Artwork, Exhibition, Placement } from '../../src/core/types'
 
+function withoutWebGL(page: Page) {
+  return page.addInitScript(() => {
+    const get = HTMLCanvasElement.prototype.getContext
+    HTMLCanvasElement.prototype.getContext = function (this: HTMLCanvasElement, type, ...args) {
+      return type === 'webgl2' ? null : Reflect.apply(get, this, [type, ...args])
+    } as typeof get
+  })
+}
+
 async function openStudy(page: Page, stage: 'editor' | 'storage' | 'review', artworks: Artwork[], placements: Placement[], legacy = false) {
   const draft: Exhibition = { ...catalogue[0], id: 'hanging-study', status: 'draft',
     roomVersion: legacy ? undefined : 'dulwich', artworks, placements }
@@ -35,12 +44,7 @@ test('older drafts retain entered measurements and unfinished images receive a p
 
 for (const fallback of [false, true]) {
   test('grab, move and correct an installed work directly on the ' + (fallback ? '2D wall' : '3D wall'), async ({ page }) => {
-    if (fallback) await page.addInitScript(() => {
-      const get = HTMLCanvasElement.prototype.getContext
-      HTMLCanvasElement.prototype.getContext = function (this: HTMLCanvasElement, type, ...args) {
-        return type === 'webgl2' ? null : Reflect.apply(get, this, [type, ...args])
-      } as typeof get
-    })
+    if (fallback) await withoutWebGL(page)
     const art = catalogue[0].artworks.slice(0, 2).map(work => ({ ...work, width: 120, height: 90 }))
     const placements: Placement[] = art.map((work, i) => ({
       id: 'installation-' + i, artworkId: work.id, surface: 'north', x: 600 + i * 220, y: 210,
@@ -79,6 +83,46 @@ for (const fallback of [false, true]) {
     await page.reload()
     await expect(surface).toBeVisible()
     expect(await location()).toEqual(moved)
+  })
+}
+
+for (const fallback of [false, true]) {
+  test('visitors can read a saved wall label and return to the ' + (fallback ? 'flat gallery' : '3D gallery'), async ({ page }) => {
+    if (fallback) await withoutWebGL(page)
+    const art = { ...catalogue[0].artworks[0], width: 60, height: 50 }
+    const heading = 'Étude des reflets'
+    const body = 'A note on the artist’s work. 光と水。'
+    const show = { ...catalogue[0], id: 'label-reading-study', artworks: [art], placements: [
+      { id: 'work', artworkId: art.id, surface: 'north', x: 600, y: 155 },
+      { id: 'caption', surface: 'north', x: 683, y: 155, width: 80, height: 34, text: heading + '\n\n' + body },
+    ] }
+    await page.route('**/api/exhibitions/' + show.id, route => route.fulfill({ json: show }))
+    await page.route('**/api/exhibitions/' + show.id + '/visits', route => route.fulfill({ json: { views: 1 } }))
+    await page.goto('/visit/' + show.id)
+    await page.getByRole('button', { name: 'Enter gallery' }).click()
+    if (fallback) {
+      await page.getByRole('button', { name: new RegExp(heading) }).click()
+    } else {
+      const view = page.locator('canvas')
+      await expect(view).toBeVisible()
+      await expect(page.getByText('Loading gallery…')).toBeHidden()
+      const wall = (await view.boundingBox())!
+      // In the starting view the label is immediately to the right of the painting.
+      await view.click({ position: { x: wall.width / 2 + wall.height * .12, y: wall.height / 2 } })
+    }
+    const reader = page.getByRole('dialog', { name: 'Wall label', exact: true })
+    await expect(reader.locator('article')).toHaveJSProperty('textContent', heading + '\n\n' + body)
+    await reader.getByRole('button', { name: 'Close wall label' }).press('Escape')
+    await expect(reader).toBeHidden()
+    await page.getByRole('button', { name: /^Works/ }).press('Enter')
+    const list = page.getByRole('dialog', { name: 'Exhibition works' })
+    const labelEntry = list.getByRole('button', { name: new RegExp(heading) })
+    await labelEntry.press('Enter')
+    await expect(reader).toBeVisible()
+    await reader.getByRole('button', { name: 'Close wall label' }).press('Enter')
+    await expect(labelEntry).toBeFocused()
+    await list.getByRole('button', { name: /^Water Lilies/ }).click()
+    await expect(page.getByRole('link', { name: 'Open original image' })).toBeVisible()
   })
 }
 

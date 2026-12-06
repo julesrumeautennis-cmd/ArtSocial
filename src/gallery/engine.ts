@@ -12,6 +12,7 @@ export interface RuntimeProps extends GalleryProps {
   paused?: boolean
   intro?: boolean
   storagePhoto?: string
+  onReadLabel?: (placementId: string) => void
 }
 interface Feedback {
   loading: (value: boolean) => void
@@ -21,13 +22,6 @@ interface Feedback {
   lost: () => void
 }
 const keys = ['KeyW', 'KeyA', 'KeyS', 'KeyD', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight']
-const workId = (hit?: THREE.Intersection) => {
-  let object = hit?.object
-  while (object) {
-    if (object.userData.artworkId) return object.userData.artworkId as string
-    object = object.parent || undefined
-  }
-}
 
 export function galleryEngine(canvas: HTMLCanvasElement, rectangle: HTMLDivElement, latest: () => RuntimeProps, feedback: Feedback) {
   const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: false, powerPreference: 'low-power' })
@@ -250,12 +244,15 @@ export function galleryEngine(canvas: HTMLCanvasElement, rectangle: HTMLDivEleme
   }
   function pick(x: number, y: number) {
     const position = pickSurface(x, y)
-    const work = raycaster.intersectObjects(group.children.filter(o => o.visible), true).find(h => workId(h))
-    if (visit && work) {
+    const hit = raycaster.intersectObjects(group.children.filter(o => o.visible), true)[0]
+    if (visit && hit) {
       const obstacle = raycaster.intersectObjects(barriers, false)[0]
-      if (obstacle && obstacle.distance < work.distance - .003) return { ...position, id: undefined }
+      if (obstacle && obstacle.distance < hit.distance - .003) return { ...position, id: undefined, labelId: undefined }
     }
-    return { ...position, id: workId(work) }
+    let item = hit?.object
+    while (item?.parent && item.parent !== group) item = item.parent
+    return { ...position, id: item?.userData.artworkId as string | undefined,
+      labelId: item?.userData.mountLabel ? item.userData.placementId as string : undefined }
   }
   let hover: Surface | undefined
   function highlight(surface?: Surface) {
@@ -290,6 +287,7 @@ export function galleryEngine(canvas: HTMLCanvasElement, rectangle: HTMLDivEleme
         if (!item) return
         const offset = item.userData.mountOffset as THREE.Vector3
         item.position.copy(surfacePoint(activeSurface, x, y)).add(offset)
+        item.userData.mountLabel?.(x, y)
         invalidate()
       },
     })
@@ -306,7 +304,7 @@ export function galleryEngine(canvas: HTMLCanvasElement, rectangle: HTMLDivEleme
       if (!pointer) {
         const hit = pick(e.clientX, e.clientY)
         highlight(hit.surface)
-        canvas.style.cursor = (overview ? hit.surface : hit.id) ? 'pointer' : 'grab'
+        canvas.style.cursor = (overview ? hit.surface : hit.id || (latest().onReadLabel && hit.labelId)) ? 'pointer' : 'grab'
         return
       }
       if (e.pointerId !== pointer.id) return
@@ -330,6 +328,7 @@ export function galleryEngine(canvas: HTMLCanvasElement, rectangle: HTMLDivEleme
       const hit = pick(e.clientX, e.clientY), props = latest()
       if (overview && hit.surface) props.onSurfaceSelect?.(hit.surface)
       else if (hit.id) props.onPick?.(hit.id)
+      else if (visit && hit.labelId) props.onReadLabel?.(hit.labelId)
     }, { signal })
   }
   canvas.addEventListener('webglcontextlost', e => {

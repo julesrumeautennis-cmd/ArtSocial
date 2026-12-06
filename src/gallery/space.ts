@@ -5,6 +5,8 @@ import { ROOM, type Surface, type Wall } from '../core/types.ts'
 export const W = ROOM.width / 100
 export const D = ROOM.depth / 100
 export const H = ROOM.height / 100
+// Architectural finish depths are behind the mounting plane.
+export const plasterZ = -.065
 export const wallAngle: Record<Wall, number> = { north: 0, east: -Math.PI / 2, south: Math.PI, west: Math.PI / 2 }
 export function surfaceWidth(surface: Surface) {
   return surfaceSize(surface).width / 100

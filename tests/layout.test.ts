@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { intersectsPassage, surfaceSize, validatePlacement } from '../src/core/layout.ts'
+import { DEFAULT_LABEL_SIZE, intersectsPassage, suggestLabelPosition, surfaceSize, validatePlacement } from '../src/core/layout.ts'
 import { catalogue } from '../src/core/catalogue.ts'
 import type { Artwork, Placement } from '../src/core/types.ts'
 
@@ -34,6 +34,19 @@ test('all curated installations satisfy the same rules as student shows', () => 
   for (const exhibit of catalogue) for (const place of exhibit.placements) {
     assert.equal(validatePlacement(place, exhibit.artworks, exhibit.placements, exhibit.roomVersion), null, exhibit.title)
   }
+})
+test('a museum label starts beside the selected work and clears adjoining works and doorways', () => {
+  const selected: Placement = { ...one, surface: 'east', x: 245, y: 155 }
+  const gallery = { artworks: art, placements: [selected], roomVersion: 'dulwich' as const }
+  const offset = art[0].width / 2 + 12 + DEFAULT_LABEL_SIZE.width / 2
+  // The right-hand side of this painting opens into the adjoining room.
+  assert.deepEqual(suggestLabelPosition(gallery, 'east', 'a'), [selected.x - offset, 145])
+  const north: Placement = { ...selected, surface: 'north' }
+  assert.deepEqual(suggestLabelPosition({ ...gallery, placements: [north] }, 'north', 'a'), [north.x + offset, 145])
+  const neighbour = { ...two, x: north.x + art[0].width, y: north.y }
+  assert.deepEqual(suggestLabelPosition({ ...gallery, placements: [north, neighbour] }, 'north', 'a'), [north.x - offset, 145])
+  const [x, y] = suggestLabelPosition(gallery, 'south')
+  assert.equal(validatePlacement({ id: 'label', surface: 'south', x, y, ...DEFAULT_LABEL_SIZE }, art, gallery.placements, 'dulwich'), null)
 })
 test('new hangings keep the three passages open while touching the jamb or lintel is allowed', () => {
   const atDoor: Placement = { ...one, surface: 'east', x: 425, y: 140 }
