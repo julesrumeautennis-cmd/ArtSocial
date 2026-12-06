@@ -1,6 +1,22 @@
 import { test, expect, devices } from '@playwright/test'
 import { readFile } from 'node:fs/promises'
 
+test('a returning visitor can reuse the gallery panorama across exhibitions', async ({ request }) => {
+  const file = '/gallery/greenwich-mobile.webp'
+  const first = await request.get(file)
+  expect(first.status()).toBe(200)
+  const tag = first.headers().etag
+  expect(tag).toBeTruthy()
+  const size = (await first.body()).byteLength
+  expect(size).toBeGreaterThan(0)
+  const repeat = await request.get(file, { headers: { 'If-None-Match': tag } })
+  expect(repeat.status()).toBe(304)
+  expect((await repeat.body()).byteLength).toBe(0)
+  const changed = await request.head(file, { headers: { 'If-None-Match': '"old-panorama"' } })
+  expect(changed.status()).toBe(200)
+  expect(Number(changed.headers()['content-length'])).toBe(size)
+})
+
 test('an artist uploads original files, installs them to scale, publishes, and a different visitor enters', async ({ page, browser, baseURL }) => {
   const errors: string[] = []
   page.on('pageerror', e => errors.push(e.message))
@@ -18,27 +34,35 @@ test('an artist uploads original files, installs them to scale, publishes, and a
   ])
   await expect(page.getByText('2 artworks in your draft')).toBeVisible()
   await button('Review artworks').click()
-  await expect(page.getByLabel('Width (cm)', { exact: true })).toHaveValue('')
-  await expect(page.getByLabel('Height (cm)', { exact: true })).toHaveValue('')
-  await button('Next artwork').click()
-  await expect(page.getByLabel('Title', { exact: true })).toHaveValue('Morning light')
-  await page.getByLabel('Width (cm)', { exact: true }).fill('80')
-  await page.getByLabel('Height (cm)', { exact: true }).fill('65')
+  const width = page.getByLabel('Width (cm)', { exact: true })
+  const height = page.getByLabel('Height (cm)', { exact: true })
+  await expect(width).toHaveValue('70')
+  expect(Number(await height.inputValue())).toBeCloseTo(70 * 1619 / 1686, 2)
   await page.getByLabel('Technique / texture').fill('Oil on linen')
   await page.getByLabel('Description', { exact: true }).fill('Light catches the edge of the water.')
   await button('Next artwork').click()
+  await expect(page.getByLabel('Title', { exact: true })).toHaveValue('Evening study')
+  await page.getByText('Additional details', {exact: true}).click()
   await page.getByLabel('Medium', { exact: true }).selectOption('photograph')
-  await page.getByLabel('Width (cm)', { exact: true }).fill('70')
-  await page.getByLabel('Height (cm)', { exact: true }).fill('50')
-  await page.getByLabel('Technique / texture').focus()
+  await width.fill('80')
+  expect(Number(await height.inputValue())).toBeCloseTo(80 * 996 / 1686, 2)
+  await height.fill('50')
+  expect(Number(await width.inputValue())).toBeCloseTo(50 * 1686 / 996, 2)
+  await page.getByLabel('Print / finish').fill('Matte paper')
   await page.reload()
   await expect(page.getByLabel('Title', { exact: true })).toHaveValue('Evening study')
+  await expect(height).toHaveValue('50')
   await button('Prepare artworks').click()
   await button('Open storage').click()
   await button('Arrange gallery').click()
   await button('Select surface').click()
   await button('North wall').click()
+  await expect(button('Text')).toHaveAttribute('aria-expanded', 'false')
+  await expect(button('Position')).toHaveAttribute('aria-expanded', 'false')
+  await expect(button('Enter size')).toBeHidden()
+  await expect(button('Place artwork')).toBeHidden()
   await button(/Morning light/).click()
+  await button('Position').click()
   await button('Place artwork').click()
   await expect(button('Move artwork here')).toBeVisible()
   await button(/Evening study/).click()
@@ -47,6 +71,8 @@ test('an artist uploads original files, installs them to scale, publishes, and a
   const position = page.getByRole('spinbutton')
   await position.first().fill('790')
   await button('Place artwork').click()
+  await button('Position').click()
+  await button('Text').click()
   await button('Enter size').click()
   await page.getByLabel('Text', { exact: true }).fill('A river in two lights')
   const box = page.locator('form').filter({ has: page.getByRole('button', { name: 'Save text' }) })
@@ -62,14 +88,22 @@ test('an artist uploads original files, installs them to scale, publishes, and a
   await expect(page).toHaveURL(/\/visit\//)
   const publicUrl = page.url()
   const publicApi = '/api/exhibitions/' + publicUrl.split('/').at(-1)
-  expect((await (await page.request.get(publicApi)).json()).views).toBe(0)
+  const published = await (await page.request.get(publicApi)).json()
+  expect(published.views).toBe(0)
+  expect(published.roomVersion).toBe('dulwich')
+  expect(published.artworks[0].width / published.artworks[0].height).toBeCloseTo(1686 / 1619, 10)
+  expect(published.artworks[1].imageAspect).toBeCloseTo(1686 / 996, 10)
   await expect(page.getByRole('heading', { name: 'Student river study' })).toBeVisible()
 
   const visitor = await browser.newContext({ ...devices['iPhone 13'], baseURL, viewport: { width: 844, height: 390 } })
   try {
     const phone = await visitor.newPage()
+    const panorama = phone.waitForResponse(response => new URL(response.url()).pathname.startsWith('/gallery/greenwich-'))
     await phone.goto(publicUrl)
     await expect(phone.getByText('By River Studio')).toBeVisible()
+    const exterior = await panorama
+    expect(exterior.ok()).toBe(true)
+    expect(new URL(exterior.url()).pathname).toBe('/gallery/greenwich-mobile.webp')
     await phone.getByRole('button', {name: 'Enter gallery'}).click()
     await expect.poll(async () => (await (await phone.request.get(publicApi)).json()).views).toBe(1)
     const forward = phone.getByRole('button', { name: 'Move forward' })
@@ -98,7 +132,19 @@ test('an artist uploads original files, installs them to scale, publishes, and a
 })
 
 test('browse and search published exhibitions, then save a portfolio', async ({ page }) => {
+  await page.route('**/api/exhibitions', async route => {
+    const response = await route.fetch()
+    const exhibitions = await response.json()
+    const monet = exhibitions.find((show: {id: string}) => show.id === 'the-shape-of-light')
+    await route.fulfill({ json: [...exhibitions, { ...monet, id: 'second-monet', title: 'Another season' }] })
+  })
   await page.goto('/explore')
+  await expect(page.getByText('Water Lilies', {exact: true}).first()).toBeVisible()
+  await page.getByRole('button', {name: 'Browse exhibitions by Claude Monet'}).first().press('Enter')
+  await expect(page.getByRole('status')).toContainText('2 exhibitions by Claude Monet')
+  await expect(page.getByRole('button', {name: /Visit After the Tide/})).toBeHidden()
+  await page.getByRole('button', {name: /Clear artist filter/}).click()
+  await expect(page.getByRole('searchbox')).toBeFocused()
   await page.getByRole('searchbox').fill('Monet')
   await expect(page.getByRole('button', {name: /Visit The Shape of Light/})).toBeVisible()
   await expect(page.getByRole('button', {name: /Visit After the Tide/})).toHaveCount(0)
@@ -109,6 +155,32 @@ test('browse and search published exhibitions, then save a portfolio', async ({ 
   await page.getByRole('button', {name:'Save changes'}).click()
   await page.reload()
   await expect(page.getByRole('heading', {name:'Casey'})).toBeVisible()
+})
+
+test('a phone photograph uses its upright aspect immediately on import', async ({ page }) => {
+  const button = (name: string) => page.getByRole('button', { name, exact: true })
+  await page.goto('/')
+  await button('Create exhibition').first().click()
+  await button('Start exhibition').click()
+  await button('Photography').click()
+  await button('Continue to import').click()
+  const pixels = await page.evaluate(() => {
+    const canvas = document.createElement('canvas')
+    canvas.width = 120
+    canvas.height = 60
+    return canvas.toDataURL('image/jpeg').split(',')[1]
+  })
+  const jpeg = Buffer.from(pixels, 'base64')
+  // JPEG APP1 / EXIF orientation 6 displays these landscape pixels rotated clockwise.
+  const orientation = Buffer.from('ffe1002245786966000049492a0008000000010012010300010000000600000000000000', 'hex')
+  await page.getByLabel('Import artwork images').setInputFiles({
+    name: 'Upright photo.jpg', mimeType: 'image/jpeg', buffer: Buffer.concat([jpeg.subarray(0, 2), orientation, jpeg.subarray(2)]),
+  })
+  await button('Review artworks').click()
+  await expect(page.getByLabel('Width (cm)', {exact: true})).toHaveValue('35')
+  await expect(page.getByLabel('Height (cm)', {exact: true})).toHaveValue('70')
+  await button('Prepare artworks').click()
+  await expect(button('Open storage')).toBeEnabled()
 })
 
 test('a photographed sculpture becomes an orbitable study and can be dropped on the gallery floor', async ({ page }) => {
@@ -130,6 +202,8 @@ test('a photographed sculpture becomes an orbitable study and can be dropped on 
   })
   await page.getByLabel('Import artwork images').setInputFiles({ name: 'Clay vessel.png', mimeType: 'image/png', buffer: Buffer.from(png, 'base64') })
   await button('Review artworks').click()
+  await expect(page.getByLabel('Width (cm)', { exact: true })).toHaveValue('')
+  await expect(page.getByLabel('Height (cm)', { exact: true })).toHaveValue('')
   await page.getByLabel('Width (cm)', { exact: true }).fill('55')
   await page.getByLabel('Height (cm)', { exact: true }).fill('78')
   await page.getByLabel('Depth (cm)').fill('42')
@@ -147,8 +221,10 @@ test('a photographed sculpture becomes an orbitable study and can be dropped on 
   const surface = page.locator('canvas')
   const surfaceArea = (await surface.boundingBox())!
   await button(/Clay vessel/).dragTo(surface, { targetPosition: { x: surfaceArea.width * .5, y: surfaceArea.height * .5 } })
+  await button('Position').click()
   await expect(button('Move artwork here')).toBeVisible()
   await page.getByLabel('Editing surface').selectOption('north')
+  await button('Text').click()
   await button('Draw text box').click()
   const wall = (await page.locator('canvas').boundingBox())!
   await page.mouse.move(wall.x + wall.width * .43, wall.y + wall.height * .45)

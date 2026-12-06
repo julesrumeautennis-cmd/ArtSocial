@@ -30,6 +30,6 @@ export function editKey(id: string) {
 }
 export function newDraft(profile: Profile): Exhibition {
   const id = randomHex(12)
-  return { id, title: 'Untitled exhibition', artist: profile.name === defaultProfile.name ? '' : profile.name,
+  return { id, roomVersion: 'dulwich', title: 'Untitled exhibition', artist: profile.name === defaultProfile.name ? '' : profile.name,
     description: '', cover: '', artworks: [], placements: [], status: 'draft', views: 0, updatedAt: new Date().toISOString() }
 }

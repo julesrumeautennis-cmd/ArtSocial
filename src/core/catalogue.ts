@@ -7,8 +7,8 @@ function study(id: number, title: string, credit: string, width: number, height:
 
 function edition(id: string, title: string, artist: string, description: string, cover: number, artworks: Artwork[]): Exhibition {
   const walls: Wall[] = ['north', 'north', 'east', 'west']
-  const x = [465, 735, 415, 430]
-  return { id, title, artist, description, cover: '/dashboard/exhibition-' + cover + '.webp', artworks, status: 'published',
+  const x = [465, 735, 182, 190]
+  return { id, roomVersion: 'dulwich', title, artist, description, cover: '/dashboard/exhibition-' + cover + '.webp', artworks, status: 'published',
     views: 0, updatedAt: '2026-12-05T12:00:00Z', placements: [
       ...artworks.map((art, index) => art.mount === 'floor'
         ? { id: 'place-' + art.id, artworkId: art.id, surface: 'floor' as const, x: 820, y: 380 }

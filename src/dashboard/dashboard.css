@@ -78,7 +78,7 @@
 .ad-rank { position: absolute; left: 13px; top: 13px; background: #fafbf1; color: #242820; padding: 4px 8px; border-radius: 3px; font-size: 10px; letter-spacing: 1px; font-variant-numeric: tabular-nums; }
 .ad-card-text { display: flex; justify-content: space-between; align-items: center; gap: 5px; margin-top: 11px; }
 .ad-card-text svg { flex: none; }
-.ad-dashboard h3 { font-size: clamp(25px,2.14vw,35px); letter-spacing: -.025em; line-height: 1.14; overflow-wrap: anywhere; }
+.ad-dashboard h3, .ad-dashboard .ad-card-text h2 { font-size: clamp(25px,2.14vw,35px); letter-spacing: -.025em; line-height: 1.14; overflow-wrap: anywhere; }
 .ad-card-meta { display: flex; gap: 10px; justify-content: space-between; align-items: start; color: var(--muted); font-size: 12px; margin-top: 5px; }
 .ad-card-meta span:last-child { display: inline-flex; gap: 5px; flex: none; align-items: center; }
 .ad-collection { border-top: 1px solid var(--line); padding-top: 31px; }
@@ -153,7 +153,7 @@
   .ad-section-head h2 { font-size: clamp(32px,8.2vw,43px); }
   .ad-card-image { aspect-ratio: 1.95; }
   .ad-card-text { margin-top: 10px; }
-  .ad-card-text h3 { font-size: 29px; }
+  .ad-card-text h3, .ad-dashboard .ad-card-text h2 { font-size: 29px; }
   .ad-list-cover { width: 68px; aspect-ratio: 1.13; }
   .ad-list-row, .ad-row-actions { gap: 9px; }
   .ad-list-row h3 { font-size: 23px; }
@@ -175,3 +175,64 @@
 @media (prefers-reduced-motion: reduce) {
   .ad-card-image .ad-cover { transition: none; }
 }
+
+.ad-explore-card { min-width: 0; }
+.ad-explore-card .ad-card { width: 100%; }
+.ad-explore-card .ad-card-image { aspect-ratio: 4 / 3; background: #eeefe7; }
+.ad-explore-card .ad-cover { object-fit: contain; }
+.ad-explore-card .ad-card:hover .ad-cover { transform: none; }
+.ad-explore-card .ad-work-caption { margin-top: 8px; color: var(--muted); font-size: 12px; overflow-wrap: anywhere; }
+.ad-explore-card .ad-card-meta { align-items: baseline; }
+.ad-explore-card .ad-card-meta > :first-child { overflow-wrap: anywhere; }
+.ad-dashboard .ad-artist-link { min-height: 44px; text-align: left; text-decoration: underline; text-underline-offset: 3px; }
+.ad-artist-link:hover { color: var(--green); }
+.ad-dashboard .ad-artist-filter { min-height: 44px; margin-bottom: 10px; max-width: 100%; overflow-wrap: anywhere; }
+.ad-artist-filter svg { flex: none; }
+
+.ad-nav ul { display: flex; gap: inherit; list-style: none; padding: 0; margin: 0; }
+.ad-nav button, .ad-dashboard .ad-button, .ad-social a, .ad-dashboard .ad-link, .ad-dashboard select { min-height: 44px; }
+.ad-nav button { width: 100%; }
+.ad-dashboard .ad-icon-btn, .ad-pager button { width: 44px; height: 44px; }
+.ad-feature-label, .ad-pager span { background: #172018de; padding: 6px 11px; border-radius: 20px; }
+.ad-pager button { background: #172018ce; }
+.ad-feature h1 { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; }
+.ad-feature-meta span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ad-feature-meta span:last-child { flex: none; }
+.ad-resume { display: flex; gap: 16px; align-items: center; border-block: 1px solid var(--line); padding: 11px 16px; margin-bottom: 18px; background: #eef0e5; }
+.ad-resume div { min-width: 0; }
+.ad-resume strong, .ad-resume small { display: block; }
+.ad-resume small { font-size: 12px; color: var(--muted); }
+.ad-resume strong { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; font-weight: 550; }
+.ad-resume .ad-button { margin-left: auto; flex: none; }
+.ad-profile { padding-block: 24px 0; }
+.ad-profile .ad-avatar { width: clamp(72px,9vw,130px); font-size: clamp(38px,5vw,64px); }
+.ad-profile .ad-bio { margin-block: 8px; }
+.ad-social { gap: 0 18px; margin-top: 4px; }
+.ad-social a { min-width: 0; max-width: 100%; overflow-wrap: anywhere; }
+.ad-portfolio-works { border-top: 1px solid var(--line); padding-top: 24px; margin-top: 25px; }
+.ad-manage { margin-top: 35px; border-block: 1px solid var(--line); }
+.ad-manage summary { cursor: pointer; padding-block: 16px; font-weight: 550; }
+.ad-manage summary:focus-visible { outline: 3px solid #798d39; outline-offset: 3px; }
+.ad-manage .ad-collection { margin-top: 0; padding-block: 18px; }
+.ad-pagehead { margin-top: 12px; }
+.ad-tools { margin-top: 18px; }
+@media (max-width: 640px) {
+  .ad-header-inner { gap: 8px; padding-block: 10px; }
+  .ad-nav { width: 100%; }
+  .ad-nav ul { width: 100%; }
+  .ad-nav li { flex: 1; }
+  .ad-profile { padding-top: 8px; gap: 10px; }
+  .ad-profile .ad-avatar { width: 64px; }
+  .ad-tools { gap: 8px; }
+}
+.ad-biography summary { width: fit-content; cursor: pointer; min-height: 44px; padding-block: 11px; }
+.ad-footer { justify-content: flex-end; }
+.ad-feature-meta { width: fit-content; max-width: 100%; background: #172018c9; border-radius: 4px; padding: 4px 8px; }
+.ad-feature h1 { text-shadow: 0 1px 5px #10150ec7; }
+
+.ad-visit-card { position: relative; }
+.ad-dashboard .ad-card-trigger { font: inherit; letter-spacing: inherit; color: inherit; text-align: left; overflow-wrap: anywhere; }
+.ad-card-trigger::after { content: ''; position: absolute; inset: 0; border-radius: 7px; }
+.ad-visit-card:has(.ad-card-trigger:focus-visible) { outline: 3px solid var(--green); outline-offset: 4px; }
+.ad-dashboard .ad-card-trigger:focus-visible { outline: none; }
+.ad-sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }

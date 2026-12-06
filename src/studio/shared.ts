@@ -1,7 +1,7 @@
 import type { Exhibition, Medium, Surface } from '../core/types'
 
 export type Stage = 'start' | 'materials' | 'import' | 'review' | 'prepare' | 'storage' | 'overview' | 'editor' | 'preview' | 'details'
-export type Workspace = { stage: Stage; media: Medium[]; artworkId: string; surface: Surface; editingStored?: boolean; previewBack?: Stage }
+export type Workspace = { stage: Stage; media: Medium[]; artworkId: string; surface: Surface; editingStored?: boolean; reviewBack?: 'editor'; layoutArtworkId?: string; previewBack?: Stage }
 export type SaveChanges = (change: (current: Exhibition) => Exhibition) => void
 export const mediaNames: Record<Medium, string> = { painting: 'Painting', photograph: 'Photography', sculpture: 'Sculpture' }
 export const mediaTypes = Object.keys(mediaNames) as Medium[]
@@ -10,6 +10,9 @@ export const mediaAccept = 'image/jpeg,image/png,image/webp'
 export const acceptsImage = (file: File) => ['image/jpeg', 'image/png', 'image/webp'].includes(file.type) || (!file.type && /\.(jpe?g|png|webp)$/i.test(file.name))
 export const messageFrom = (reason: unknown) => reason instanceof Error ? reason.message : 'Something went wrong. Please try again.'
 export const sessionKey = (id: string) => 'artsocial.studio.v1.' + id
+
+export { formatCentimetres as formatDimension } from '../core/artwork-size'
+export const dimensionInput = (value: number) => value > 0 ? String(value < 0.01 ? Number(value.toPrecision(2)) : Number(value.toFixed(2))) : ''
 
 export const validDimension = (value: number) => Number.isFinite(value) && value > 0 && value <= 20000
 
@@ -37,6 +40,8 @@ export function restore(exhibition: Exhibition): Workspace {
       media: media.length ? media : initial.media,
       artworkId: exhibition.artworks.find(work => work.id === stored.artworkId)?.id || initial.artworkId,
       editingStored: stored.editingStored === true,
+      reviewBack: stored.reviewBack === 'editor' ? 'editor' : undefined,
+      layoutArtworkId: exhibition.artworks.find(work => work.id === stored.layoutArtworkId)?.id,
       previewBack: ['details', 'overview', 'editor'].includes(stored.previewBack) ? stored.previewBack : 'overview',
       surface: ['north', 'east', 'south', 'west', 'floor'].includes(stored.surface) ? stored.surface : 'north',
     }, exhibition)

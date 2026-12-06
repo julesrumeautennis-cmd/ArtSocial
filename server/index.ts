@@ -16,10 +16,17 @@ export function startServer(port: number, dataDir?: string, host = '0.0.0.0') {
       catch { res.writeHead(400).end(); return }
       const isRoute = /^\/(?:|explore|profile|studio\/[\w-]+|visit\/[\w-]+)\/?$/.test(url)
       const file = isRoute ? resolve(root, 'index.html') : resolve(root, '.' + url)
-      if (!file.startsWith(root + sep) || !statSync(file, { throwIfNoEntry: false })?.isFile()) { res.writeHead(404).end(); return }
-      res.writeHead(200, { 'Content-Type': mime[extname(file)] || 'application/octet-stream', 'X-Content-Type-Options': 'nosniff',
+      const stat = file.startsWith(root + sep) ? statSync(file, { throwIfNoEntry: false }) : undefined
+      if (!stat?.isFile()) { res.writeHead(404).end(); return }
+      const version = '"' + stat.size.toString(16) + '-' + stat.mtimeMs.toString(16) + '"'
+      const cache = {
         'Cache-Control': url.startsWith('/assets/') ? 'public, max-age=31536000, immutable' : 'no-cache',
-        'Referrer-Policy': 'strict-origin-when-cross-origin' })
+        ETag: 'W/' + version,
+      }
+      const known = req.headers['if-none-match']?.split(',').map(tag => tag.trim().replace(/^W\//, ''))
+      if (known?.includes(version) || known?.includes('*')) { res.writeHead(304, cache).end(); return }
+      res.writeHead(200, { ...cache, 'Content-Type': mime[extname(file)] || 'application/octet-stream',
+        'Content-Length': stat.size, 'X-Content-Type-Options': 'nosniff', 'Referrer-Policy': 'strict-origin-when-cross-origin' })
       if (req.method === 'HEAD') res.end()
       else createReadStream(file).on('error', () => res.destroy()).pipe(res)
     })

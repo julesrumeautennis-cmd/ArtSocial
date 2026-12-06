@@ -1,9 +1,10 @@
 import { useEffect, useRef, useState } from 'react'
 import { ArrowDown, ArrowLeft, ArrowRight, ArrowUp, RotateCcw } from 'lucide-react'
-import { ITEM_MIME, WALLS, type GalleryProps, type Surface } from '../core/types'
-import { placementSize, surfaceSize } from '../core/layout'
+import { WALLS, type GalleryProps, type Surface } from '../core/types'
+import { GALLERY_PASSAGES, intersectsPassage, placementSize, surfaceSize } from '../core/layout'
 import { galleryEngine, type RuntimeProps } from './engine'
-import { dropPreview, hidePreview, showPreview } from './dropPreview'
+import { installationGestures } from './installation'
+import { closedPassages } from './museumPlan'
 import './gallery.css'
 
 const surfaceLabel = (surface: Surface) => surface === 'floor' ? 'Floor' : surface[0].toUpperCase() + surface.slice(1) + ' wall'
@@ -13,45 +14,46 @@ const directions = [
 ] as const
 type Engine = ReturnType<typeof galleryEngine>
 
-function FlatView(props: RuntimeProps) {
-  const { mode, artworks, placements, onPick } = props
-  const surface = mode === 'floor' ? 'floor' : props.wall || 'north'
+function FlatElevation(props: RuntimeProps) {
+  const surface = props.mode === 'floor' ? 'floor' : props.wall || 'north'
   const bounds = surfaceSize(surface)
-  const ghost = useRef<HTMLDivElement>(null)
-  const draw = useRef<[number, number] | null>(null)
-  function coords(el: HTMLElement, x: number, y: number): [number, number] {
-    const r = el.getBoundingClientRect()
-    const v = Math.max(0, Math.min(1, (y - r.top) / r.height))
-    return [Math.round(Math.max(0, Math.min(1, (x - r.left) / r.width)) * bounds.width), Math.round((surface === 'floor' ? v : 1 - v) * bounds.height)]
-  }
-  if (mode === 'overview') return <div className="ag-flat-menu">{[...WALLS, 'floor' as const].map(s => <button key={s} onClick={() => props.onSurfaceSelect?.(s)}>{surfaceLabel(s)}</button>)}</div>
-  if (mode === 'wall' || mode === 'floor') return <div className="ag-flat-holder"><div className="ag-flat-surface" aria-label={surfaceLabel(surface)} style={{ aspectRatio: bounds.width / bounds.height, width: 'min(94cqw, ' + 84 * bounds.width / bounds.height + 'cqh)' }}
-    onPointerDown={e => {
-      if (!props.drawLabel) return
-      e.currentTarget.setPointerCapture(e.pointerId)
-      draw.current = coords(e.currentTarget, e.clientX, e.clientY)
-    }}
-    onPointerUp={e => {
-      const end = coords(e.currentTarget, e.clientX, e.clientY)
-      if (props.drawLabel && draw.current) props.onDrawLabel?.(surface, draw.current, end)
-      else if (e.target === e.currentTarget) props.onPlace?.(surface, ...end)
-      draw.current = null
-    }}
-    onDragOver={e => {
-      if (!e.dataTransfer.types.includes(ITEM_MIME) || !ghost.current) return
-      e.preventDefault()
-      const r = e.currentTarget.getBoundingClientRect()
-      const candidate = dropPreview(props, e.dataTransfer, surface, coords(e.currentTarget, e.clientX, e.clientY))
-      if (candidate) showPreview(ghost.current, candidate, e.clientX - r.left, e.clientY - r.top, r.width / bounds.width, r.height / bounds.height)
-    }}
-    onDragLeave={() => { if (ghost.current) hidePreview(ghost.current) }}
-    onDrop={e => { if (ghost.current) hidePreview(ghost.current); e.preventDefault(); const id = e.dataTransfer.getData(ITEM_MIME); if (id) props.onPlace?.(surface, ...coords(e.currentTarget, e.clientX, e.clientY), id) }}>
-    {placements.filter(p => p.surface === surface).map(p => {
-      const size = placementSize(p, artworks), work = artworks.find(w => w.id === p.artworkId)
-      return <button key={p.id} disabled={!work || props.drawLabel} aria-label={work?.title || p.text} onClick={() => work && onPick?.(work.id)} style={{ left: p.x / bounds.width * 100 + '%', top: (surface === 'floor' ? p.y / bounds.height : 1 - p.y / bounds.height) * 100 + '%', width: size.width / bounds.width * 100 + '%', height: size.height / bounds.height * 100 + '%' }}>{work ? <img src={work.image} alt={work.title}/> : p.text}</button>
+  const face = useRef<HTMLDivElement>(null), ghost = useRef<HTMLDivElement>(null)
+  const current = useRef(props)
+  current.current = props
+  useEffect(() => {
+    const element = face.current
+    if (!element || !ghost.current) return
+    return installationGestures({ element, overlay: ghost.current, surface, latest: () => current.current,
+      viewport: () => element.getBoundingClientRect(),
+      pointAt(x, y) {
+        const r = element.getBoundingClientRect(), v = (y - r.top) / r.height
+        return [Math.round((x - r.left) / r.width * bounds.width), Math.round((surface === 'floor' ? v : 1 - v) * bounds.height)]
+      },
+      position(p, x, y) {
+        const button = element.querySelector<HTMLElement>('[data-placement="' + CSS.escape(p.id) + '"]')
+        if (!button) return
+        button.style.left = x / bounds.width * 100 + '%'
+        button.style.top = (surface === 'floor' ? y / bounds.height : 1 - y / bounds.height) * 100 + '%'
+      },
+    })
+  }, [surface, bounds.width, bounds.height])
+  const passage = GALLERY_PASSAGES[surface]
+  const open = passage && (props.roomVersion === 'dulwich' || !props.placements.some(p => p.surface === surface && intersectsPassage(p, props.artworks)))
+  return <div className="ag-flat-holder"><div ref={face} tabIndex={0} className="ag-flat-surface" aria-label={surfaceLabel(surface)} style={{ aspectRatio: bounds.width / bounds.height, width: 'min(94cqw, ' + 84 * bounds.width / bounds.height + 'cqh)' }}>
+    {open && <div className="ag-flat-door" aria-label="Gallery passage" style={{ left: (passage.center - passage.width / 2) / bounds.width * 100 + '%', width: passage.width / bounds.width * 100 + '%', height: passage.height / bounds.height * 100 + '%' }}/>}
+    {props.placements.filter(p => p.surface === surface).map(p => {
+      const size = placementSize(p, props.artworks), work = props.artworks.find(w => w.id === p.artworkId)
+      return <button key={p.id} data-placement={p.id} draggable={false} aria-label={work?.title || p.text} onClick={e => { if (e.detail === 0 && !props.drawLabel) props.onPick?.(work?.id || p.id) }}
+        style={{ left: p.x / bounds.width * 100 + '%', top: (surface === 'floor' ? p.y / bounds.height : 1 - p.y / bounds.height) * 100 + '%', width: size.width / bounds.width * 100 + '%', height: size.height / bounds.height * 100 + '%' }}>{work ? <img src={work.image} alt={work.title} draggable={false}/> : p.text}</button>
     })}
     <div ref={ghost} className="ag-draw-rectangle" aria-hidden="true"/>
   </div></div>
+}
+
+function FlatView(props: RuntimeProps) {
+  const { mode, artworks, placements, onPick } = props
+  if (mode === 'overview') return <div className="ag-flat-menu">{[...WALLS, 'floor' as const].map(s => <button key={s} onClick={() => props.onSurfaceSelect?.(s)}>{surfaceLabel(s)}</button>)}</div>
+  if (mode === 'wall' || mode === 'floor') return <FlatElevation {...props}/>
   const selected = artworks.find(w => w.id === props.activeArtworkId) || artworks[0]
   const display = mode === 'storage' ? selected ? [selected] : [] : artworks.filter(w => placements.some(p => p.artworkId === w.id))
   return <div className={'ag-flat-works' + (mode === 'storage' ? ' ag-flat-storage' : '')}>{display.map(w => <button key={w.id} aria-label={'View ' + w.title} onClick={() => onPick?.(w.id)}><img src={mode === 'storage' ? props.storagePhoto || w.image : w.image} alt={w.title}/><span>{w.title}</span></button>)}</div>
@@ -72,6 +74,7 @@ export function GalleryScene(props: RuntimeProps) {
   const photo = useRef(storagePhoto)
   photo.current = storagePhoto
   const intro = useRef(props.intro)
+  const closed = (props.mode === 'storage' ? [] : [...closedPassages(props)]).sort().join(' ')
   useEffect(() => { setViewIndex(0) }, [art?.id])
   useEffect(() => {
     const el = host.current
@@ -94,11 +97,11 @@ export function GalleryScene(props: RuntimeProps) {
       setLoading(false)
     }
     return () => { runtime?.dispose(); canvas.remove(); engine.current = null }
-  }, [props.mode, props.wall, generation])
+  }, [props.mode, props.wall, closed, generation])
   useEffect(() => {
     setNotice(''); setStudyKind('')
     engine.current?.refresh()
-  }, [props.artworks, props.placements, props.mode, props.wall, props.mode === 'storage' ? props.activeArtworkId : '', generation])
+  }, [props.artworks, props.placements, props.mode, props.wall, props.mode === 'storage' ? props.activeArtworkId : '', closed, generation])
   useEffect(() => {
     if (intro.current && !props.intro) engine.current?.enter()
     if (props.paused) engine.current?.pause()

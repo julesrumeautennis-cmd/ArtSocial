@@ -6,7 +6,7 @@
       "file_type": "concept",
       "source_file": "docs/architecture.md",
       "source_location": "First release",
-      "summary": "Artists upload batches of paintings, photographs and sculptures and review each work in centimetres.",
+      "summary": "Artists upload batches, review one work at a time with keyboard focus on its title, accept or change its proportional 70 cm size, and enter independent measurements for sculptures.",
       "implementation": "src/studio/Studio.tsx"
     },
     {
@@ -24,7 +24,7 @@
       "file_type": "concept",
       "source_file": "docs/architecture.md",
       "source_location": "First release",
-      "summary": "Artists select a wall or floor by raycast, position works and draw wall texts.",
+      "summary": "The library precedes the surface selector and collapsed Text and Position controls. Installed works and labels can be dragged in place.",
       "implementation": "src/studio/LayoutEditor.tsx"
     },
     {
@@ -33,8 +33,17 @@
       "file_type": "concept",
       "source_file": "src/core/types.ts",
       "source_location": "ROOM and Placement",
-      "summary": "The room measures 1200 × 850 × 420 cm. Coordinates refer to placement centres.",
+      "summary": "The 1200 × 850 × 420 cm central bay has three versioned passages. Older placements can use an infill panel.",
       "implementation": "src/core/layout.ts"
+    },
+    {
+      "id": "product:windows",
+      "label": "Photographic gallery windows and daylight",
+      "file_type": "concept",
+      "source_file": "public/gallery/CREDITS.md",
+      "source_location": "Architectural references and surface materials",
+      "summary": "Modelled sashes and sills frame Greenwich Park photography. Glazing reflects the room and responds to the viewing angle. Touch devices receive a smaller photographic texture.",
+      "implementation": "src/gallery/museumGlass.ts"
     },
     {
       "id": "product:photo",
@@ -42,8 +51,17 @@
       "file_type": "concept",
       "source_file": "src/gallery/ARCHITECTURE.md",
       "source_location": "Materials and artwork",
-      "summary": "Artwork photographs retain their source files and original aspect ratio.",
+      "summary": "Original images and proportions are preserved. Frames have a continuous opaque print-and-mat surface.",
       "implementation": "src/gallery/works.ts"
+    },
+    {
+      "id": "product:sizing",
+      "label": "Source-proportional frame sizing",
+      "file_type": "concept",
+      "source_file": "docs/architecture.md",
+      "source_location": "First release",
+      "summary": "The oriented upload determines a 70 cm long side and the companion dimension. Editing either side derives the other from the source aspect.",
+      "implementation": "src/core/artwork-size.ts"
     },
     {
       "id": "product:reconstruction",
@@ -87,7 +105,16 @@
       "file_type": "concept",
       "source_file": "docs/architecture.md",
       "source_location": "First release",
-      "summary": "Explore searches by artist or exhibition title and ranks by actual visits.",
+      "summary": "Explore presents uncropped works, searches by artist or exhibition title, ranks by visits and groups shows by artist credit. Returning from a visit restores the query, scroll position and focused card.",
+      "implementation": "src/dashboard/Dashboard.tsx"
+    },
+    {
+      "id": "product:portfolio",
+      "label": "Artist dashboard and public portfolio",
+      "file_type": "concept",
+      "source_file": "docs/architecture.md",
+      "source_location": "First release",
+      "summary": "Home resumes the latest private draft. Profile presents the server's public revision, chosen links and contact details. Private working copies open in the artist studio.",
       "implementation": "src/dashboard/Dashboard.tsx"
     },
     {
@@ -159,6 +186,20 @@
     }
   ],
   "edges": [
+    {
+      "source": "product:room",
+      "target": "product:windows",
+      "relation": "frames the outside view with",
+      "confidence": "EXTRACTED",
+      "source_file": "docs/architecture.md"
+    },
+    {
+      "source": "product:portfolio",
+      "target": "product:publication",
+      "relation": "displays installed works from",
+      "confidence": "EXTRACTED",
+      "source_file": "docs/architecture.md"
+    },
     {
       "source": "product:studio",
       "target": "product:reserve",
@@ -282,6 +323,13 @@
       "source": "product:studio",
       "target": "product:photo",
       "relation": "accepts originals for",
+      "confidence": "EXTRACTED",
+      "source_file": "docs/architecture.md"
+    },
+    {
+      "source": "product:studio",
+      "target": "product:sizing",
+      "relation": "uses when reviewing flat works",
       "confidence": "EXTRACTED",
       "source_file": "docs/architecture.md"
     }

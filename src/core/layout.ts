@@ -1,4 +1,12 @@
-import { ROOM, WALLS, type Artwork, type Placement, type Surface } from './types.ts'
+import { ROOM, WALLS, type Artwork, type Placement, type RoomVersion, type Surface } from './types.ts'
+
+type Passage = { center: number; width: number; height: number }
+const axialPassage = { center: ROOM.depth / 2, width: 260, height: 320 }
+export const GALLERY_PASSAGES: Partial<Record<Surface, Passage>> = {
+  east: axialPassage,
+  west: axialPassage,
+  south: { center: ROOM.width / 2, width: 200, height: 280 },
+}
 
 export function surfaceSize(surface: Surface) {
   const width = surface === 'east' || surface === 'west' ? ROOM.depth : ROOM.width
@@ -19,6 +27,16 @@ type Volume = [Interval, Interval, Interval]
 const centred = (at: number, span: number): Interval => [at - span / 2, at + span / 2]
 const epsilon = 0.000001
 
+export function intersectsPassage(placement: Placement, artworks: Artwork[]): boolean {
+  const passage = GALLERY_PASSAGES[placement.surface]
+  if (!passage) return false
+  const { width, height } = placementSize(placement, artworks)
+  const [left, right] = centred(placement.x, width)
+  const [jambLeft, jambRight] = centred(passage.center, passage.width)
+  return Math.min(right, jambRight) - Math.max(left, jambLeft) > epsilon &&
+    Math.min(placement.y + height / 2, passage.height) - Math.max(placement.y - height / 2, 0) > epsilon
+}
+
 function volume(placement: Placement, artworks: Artwork[]): Volume {
   const work = artworks.find(a => a.id === placement.artworkId)
   const width = work?.width ?? placement.width ?? 0
@@ -35,7 +53,7 @@ function volume(placement: Placement, artworks: Artwork[]): Volume {
   }
 }
 
-export function validatePlacement(candidate: Placement, artworks: Artwork[], placements: Placement[]): string | null {
+export function validatePlacement(candidate: Placement, artworks: Artwork[], placements: Placement[], roomVersion?: RoomVersion): string | null {
   if (candidate.surface !== 'floor' && !WALLS.includes(candidate.surface)) return 'Choose a gallery surface.'
   const art = artworks.find(item => item.id === candidate.artworkId)
   if (candidate.artworkId && !art) return 'Choose an artwork from the collection.'
@@ -60,6 +78,9 @@ export function validatePlacement(candidate: Placement, artworks: Artwork[], pla
   const room = [ROOM.width, ROOM.height, ROOM.depth]
   if (envelope.some(([lo, hi], axis) => !Number.isFinite(lo + hi) || hi <= lo || lo < -epsilon || hi > room[axis] + epsilon)) {
     return 'The work must fit inside the room, including its height and depth.'
+  }
+  if (roomVersion === 'dulwich' && intersectsPassage(candidate, artworks)) {
+    return 'Keep the doorway clear. Move the work to the wall beside or above it.'
   }
   for (const other of others) {
     const neighbour = volume(other, artworks)

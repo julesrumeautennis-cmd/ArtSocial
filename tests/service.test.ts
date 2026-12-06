@@ -27,17 +27,23 @@ test('publishing persists, separates withheld work and grants editing to the ori
     assert.deepEqual(Buffer.from(await original.arrayBuffer()), bytes)
     const [first, second] = catalogue[0].artworks
     const show = { ...catalogue[0], id: 'student-show', title: 'First hanging', cover: '',
-      artworks: [{ ...first, image: url, notes: 'Private working note' }, second], placements: [catalogue[0].placements[0]] }
+      artworks: [{ ...first, image: url, imageAspect: 4 / 3, notes: 'Private working note' }, second], placements: [catalogue[0].placements[0]] }
     const put = (item = show, owner = 'a'.repeat(64)) => request('/api/exhibitions/student-show', {
       method: 'PUT', headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + owner }, body: JSON.stringify(item) })
     assert.equal((await put()).status, 201)
     const view = await (await request('/api/exhibitions/student-show')).json()
     assert.equal(view.artworks.length, 1)
+    assert.equal(view.roomVersion, 'dulwich')
     assert.equal(view.artworks[0].notes, undefined)
+    assert.equal(view.artworks[0].imageAspect, 4 / 3)
     assert.equal(view.cover, url)
     assert.equal(view.owner, undefined)
     assert.equal((await put(show, 'b'.repeat(64))).status, 403)
     assert.equal((await put({ ...show, placements: [{ ...show.placements[0], x: -100 }] })).status, 422)
+    assert.equal((await put({ ...show, artworks: [{ ...show.artworks[0], imageAspect: 0 }] })).status, 422)
+    const olderHang = { ...show, artworks: [first], placements: [{ ...show.placements[0], surface: 'west' as const, x: 425 }] }
+    assert.equal((await put(olderHang)).status, 422)
+    assert.equal((await put({ ...olderHang, roomVersion: undefined })).status, 200)
     const enter = await request('/api/exhibitions/student-show/visits', { method: 'POST' })
     const cookie = enter.headers.get('set-cookie')!.split(';')[0]
     assert.equal((await enter.json()).views, 1)

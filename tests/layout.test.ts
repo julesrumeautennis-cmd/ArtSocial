@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { surfaceSize, validatePlacement } from '../src/core/layout.ts'
+import { intersectsPassage, surfaceSize, validatePlacement } from '../src/core/layout.ts'
 import { catalogue } from '../src/core/catalogue.ts'
 import type { Artwork, Placement } from '../src/core/types.ts'
 
@@ -32,8 +32,22 @@ test('floor footprints and wall labels participate in collision checks', () => {
 })
 test('all curated installations satisfy the same rules as student shows', () => {
   for (const exhibit of catalogue) for (const place of exhibit.placements) {
-    assert.equal(validatePlacement(place, exhibit.artworks, exhibit.placements), null, exhibit.title)
+    assert.equal(validatePlacement(place, exhibit.artworks, exhibit.placements, exhibit.roomVersion), null, exhibit.title)
   }
+})
+test('new hangings keep the three passages open while touching the jamb or lintel is allowed', () => {
+  const atDoor: Placement = { ...one, surface: 'east', x: 425, y: 140 }
+  assert.equal(intersectsPassage(atDoor, art), true)
+  assert.equal(validatePlacement(atDoor, art, []), null, 'legacy hangings use an infill panel')
+  for (const surface of ['east', 'west'] as const) {
+    assert.match(validatePlacement({ ...atDoor, surface }, art, [], 'dulwich')!, /doorway/)
+    for (const x of [245, 605]) assert.equal(validatePlacement({ ...atDoor, surface, x }, art, [], 'dulwich'), null)
+    assert.equal(validatePlacement({ ...atDoor, surface, y: 350 }, art, [], 'dulwich'), null)
+  }
+  const label: Placement = { id: 'label', text: 'A study', surface: 'south', x: 600, y: 275, width: 40, height: 10 }
+  assert.match(validatePlacement(label, art, [], 'dulwich')!, /doorway/)
+  assert.equal(validatePlacement({ ...label, y: 285 }, art, [], 'dulwich'), null)
+  assert.equal(validatePlacement({ ...label, surface: 'north' }, art, [], 'dulwich'), null)
 })
 test('a floor sculpture cannot cross the ceiling or interpenetrate a wall-mounted relief', () => {
   const statue: Artwork = { ...art[1], medium: 'sculpture', mount: 'floor', depth: 100, height: 200 }

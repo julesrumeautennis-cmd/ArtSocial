@@ -158,3 +158,5 @@
   .ag-intro-details .ag-intro-description { min-height: 0; }
   .ag-intro-details .ag-enter { flex: none; }
 }
+.ag-flat-door { position: absolute; bottom: 0; border-radius: 50% 50% 0 0 / 26% 26% 0 0; background: #d5c8b5; border: 2px solid #b9ae9b; pointer-events: none; }
+.ag-flat-surface, .ag-flat-surface button, .ag-flat-surface img { user-select: none; -webkit-user-select: none; }
