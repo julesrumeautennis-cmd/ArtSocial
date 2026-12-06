@@ -1,12 +1,14 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { ArrowLeft, ArrowRight, Box, Camera, Check, ChevronDown, Circle, Eye, Image as ImageIcon, Plus, X } from 'lucide-react'
 import Gallery from '../gallery/Gallery'
 import { validatePlacement } from '../core/layout'
-import { WALLS, type StudioProps, type Surface } from '../core/types'
+import { ROOM_OPTIONS } from '../core/rooms'
+import StorageCollection from './StorageCollection'
+import { WALLS, type StudioProps, type Surface, type RoomVersion } from '../core/types'
 import ArtworkReview from './ArtworkReview'
 import LayoutEditor from './LayoutEditor'
 import { ImportWorks, PrepareWorks } from './ImportWorks'
-import { formatDimension, mediaNames, mediaTypes, messageFrom, requireMeasurements, restore, sessionKey, surfaceName, type SaveChanges, type Stage, type Workspace } from './shared'
+import { mediaNames, mediaTypes, messageFrom, requireMeasurements, restore, sessionKey, surfaceName, type SaveChanges, type Stage, type Workspace } from './shared'
 import './studio.css'
 
 const icons = { painting: ImageIcon, photograph: Camera, sculpture: Box }
@@ -30,6 +32,7 @@ function WorkspaceView({ exhibition, onSave, onPublish, onExit }: StudioProps) {
   const surfaceButton = useRef<HTMLButtonElement>(null)
   const current = useRef(exhibition)
   useEffect(() => { current.current = exhibition }, [exhibition])
+  const collection = useMemo(() => [exhibition], [exhibition])
   const installedCount = exhibition.placements.filter(p => p.artworkId).length
   const art = exhibition.artworks.find(a => a.id === artworkId) || exhibition.artworks[0]
   useEffect(() => {
@@ -45,6 +48,24 @@ function WorkspaceView({ exhibition, onSave, onPublish, onExit }: StudioProps) {
     const draft = current.current
     setWorkspace(w => requireMeasurements({ ...w, ...changes, stage: next }, draft))
   }
+  function chooseRoom(version: RoomVersion) {
+    const draft = current.current
+    for (const placement of draft.placements) {
+      const issue = validatePlacement(placement, draft.artworks, draft.placements, version)
+      if (issue) {
+        const name = draft.artworks.find(work => work.id === placement.artworkId)?.title || 'Museum label'
+        setError(name + ' · ' + surfaceName(placement.surface) + '. ' + issue + ' Adjust its position in Arrange gallery, then choose the room again.')
+        return
+      }
+    }
+    setError('')
+    save(c => ({ ...c, roomVersion: version }))
+  }
+  const roomChoice = <label className="as-room-choice">Gallery room
+    <select value={exhibition.roomVersion || ''} onChange={e => chooseRoom(e.target.value as RoomVersion)}>
+      {!exhibition.roomVersion && <option value="" disabled>Original room</option>}
+      {ROOM_OPTIONS.map(room => <option key={room.value} value={room.value}>{room.label}</option>)}
+    </select></label>
   function editSurface(s: Surface) { go('editor', { surface: s }) }
   function preview() { go('preview', { previewBack: stage }) }
   function back() {
@@ -104,7 +125,7 @@ function WorkspaceView({ exhibition, onSave, onPublish, onExit }: StudioProps) {
               return <button key={m} autoFocus={index === 0} aria-pressed={chosen} className={'as-medium' + (chosen ? ' is-selected' : '')} onClick={() => setWorkspace(w => ({ ...w, media: w.media.includes(m) ? w.media.filter(value => value !== m) : [...w.media, m] }))}><Icon size={24} strokeWidth={1.25} /><span>{mediaNames[m]}</span>{chosen ? <Check size={14} /> : <Circle size={12} />}</button>
             })}</div>
             <button className="as-primary" disabled={!media.length} onClick={() => go('import')}>Continue to import<ArrowRight size={16} /></button></div></div>}
-          {stage === 'import' && <ImportWorks artworks={exhibition.artworks} media={media} save={save} onBusy={setBusy} onReview={id => { go('review', { artworkId: id, editingStored: false, reviewBack: undefined }) }} />}
+          {stage === 'import' && <ImportWorks artworks={exhibition.artworks} media={media} save={save} onBusy={setBusy} onStorage={() => go('storage')} onReview={id => { go('review', { artworkId: id, editingStored: false, reviewBack: undefined }) }} />}
           {stage === 'prepare' && <PrepareWorks artworks={exhibition.artworks} onReady={() => go('storage')} onBack={() => go('review')} />}
           {stage === 'details' && (published ? <><span className="as-eyebrow"><Check size={16} /> Published</span><h1>Your exhibition<br /><em>is open.</em></h1><p className="as-lede">{exhibition.title} · {exhibition.artist}</p><button className="as-primary" onClick={onExit}>Return to dashboard<ArrowRight size={16} /></button></> :
             <form className="as-step-columns" onSubmit={e => { e.preventDefault(); void publish() }}><div><h1>Exhibition details</h1>
@@ -125,27 +146,18 @@ function WorkspaceView({ exhibition, onSave, onPublish, onExit }: StudioProps) {
         onSelect={id => go('review', { artworkId: id })} onDone={() => go(editingStored ? reviewBack : 'prepare')}
         onBusy={setBusy} isSingleEdit={editingStored} />
     </section></div></div>}
-    {stage === 'storage' && art && <div className="as-room-page as-storage-page">
-      <div className="as-storage-view">
-        <Gallery mode="storage" artworks={exhibition.artworks} placements={exhibition.placements} roomVersion={exhibition.roomVersion} activeArtworkId={art.id} />
-      </div>
-      <section className="as-storage-card">
-        <div className="as-storage-work" aria-live="polite"><h1>{art.title}</h1><p className="as-note">
-          {mediaNames[art.medium]} · {formatDimension(art.width)} × {formatDimension(art.height)}{art.depth ? ' × ' + formatDimension(art.depth) : ''} cm
-        </p></div>
-        <label className="as-choose-work">Inspect artwork<select autoFocus aria-label="Inspect artwork" value={art.id}
-          onChange={e => go('storage', { artworkId: e.target.value })}>{exhibition.artworks.map((a, i) =>
-            <option key={a.id} value={a.id}>{i + 1} of {exhibition.artworks.length} · {a.title}</option>)}</select></label>
-        <div className="as-actions">
-          <button className="as-link" onClick={() => go(media.length ? 'import' : 'materials')}><Plus size={15} /> Import more</button>
-          <button className="as-quiet" onClick={() => go('review', { artworkId: art.id, editingStored: true, reviewBack: undefined })}>Edit artwork</button>
-          <button className="as-primary" onClick={() => go('overview')}>Arrange gallery<ArrowRight size={16} /></button></div>
-      </section>
-    </div>}
+    {stage === 'storage' && <StorageCollection exhibitions={collection} canEdit onSave={onSave} onBusy={setBusy} actions={<>
+      <button className="as-link" onClick={() => go(media.length ? 'import' : 'materials')}><Plus size={15} /> Import more</button>
+      {roomChoice}
+      <button className="as-primary" onClick={() => go('overview')}>Arrange gallery<ArrowRight size={16} /></button>
+      {error && <p className="as-error" role="alert">{error}</p>}
+    </>} />}
     {stage === 'overview' && <div className="as-room-page">
       <div className="as-room-view"><Gallery mode="overview" artworks={exhibition.artworks} placements={exhibition.placements} roomVersion={exhibition.roomVersion} onSurfaceSelect={editSurface} /></div>
       <div className="as-room-bar"><button className="as-chip" onClick={() => go('storage')}><ArrowLeft size={15} /> Storage</button><button className="as-chip" onClick={preview}><Eye size={15} /> Step back</button></div>
       <section className="as-overview-card"><h1>Gallery overview</h1>
+        {roomChoice}
+        {error && <p className="as-error" role="alert">{error}</p>}
         <div className="as-row"><button className="as-quiet" autoFocus ref={surfaceButton} aria-controls={surfaceMenu ? "as-surface-menu" : undefined} aria-expanded={surfaceMenu} onClick={() => setSurfaceMenu(!surfaceMenu)}>Select surface<ChevronDown size={15} /></button>{installedCount > 0 && <button className="as-primary" onClick={() => go('details')}>Exhibition details<ArrowRight size={15} /></button>}</div>
         {surfaceMenu && <div className="as-surface-menu" id="as-surface-menu" onKeyDown={e => {
           if (e.key === 'Escape') { setSurfaceMenu(false); surfaceButton.current?.focus() }

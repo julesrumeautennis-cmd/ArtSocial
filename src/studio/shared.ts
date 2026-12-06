@@ -17,7 +17,7 @@ export const dimensionInput = (value: number) => value > 0 ? String(value < 0.01
 export const validDimension = (value: number) => Number.isFinite(value) && value > 0 && value <= 20000
 
 export function requireMeasurements(workspace: Workspace, exhibition: Exhibition): Workspace {
-  if (['start', 'materials', 'import', 'review'].includes(workspace.stage)) return workspace
+  if (['start', 'materials', 'import', 'review', 'storage'].includes(workspace.stage)) return workspace
   const missing = exhibition.artworks.find(a => !validDimension(a.width) || !validDimension(a.height))
   return missing ? { ...workspace, stage: 'review', artworkId: missing.id } : workspace
 }

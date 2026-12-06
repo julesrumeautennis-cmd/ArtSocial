@@ -22,7 +22,8 @@ def main():
     excludes = [line.strip("/") for line in (root / ".graphifyignore").read_text().splitlines() if line.strip()]
     scan = detect(root, extra_excludes=excludes, gitignore=True)
     files = [Path(f) for group in ("code", "document") for f in scan["files"][group]]
-    credits = ("public/demo/CREDITS.md", "public/dashboard/provenance.txt", "public/gallery/CREDITS.md")
+    credits = ("public/demo/CREDITS.md", "public/dashboard/provenance.txt", "public/gallery/CREDITS.md",
+               "public/gallery/light-hall/CREDITS.md", "public/gallery/salon/CREDITS.md")
     files.extend(root / f for f in credits if (root / f).exists())
     atlas = extract(files, root=root, cache_root=root, parallel=False)
     symbols = atlas["nodes"]

@@ -204,6 +204,15 @@
 .ad-resume small { font-size: 12px; color: var(--muted); }
 .ad-resume strong { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; font-weight: 550; }
 .ad-resume .ad-button { margin-left: auto; flex: none; }
+.ad-dashboard .ad-storage-door { display: flex; align-items: center; gap: clamp(12px,2vw,24px); width: 100%; margin-top: 30px; padding: 19px clamp(15px,2.3vw,34px); border: 1px solid var(--line); background: #f0f1e9; text-align: left; }
+.ad-storage-door:hover { box-shadow: inset 0 0 0 1px #9b9e8c; }
+.ad-storage-icon { display: grid; place-items: center; width: 44px; height: 44px; background: #fcfcf6; border: 1px solid var(--line); border-radius: 50%; }
+.ad-storage-copy { flex: 1; }
+.ad-storage-copy strong { display: block; font: 400 clamp(24px,2.5vw,34px)/1.15 var(--serif); }
+.ad-storage-copy small { display: block; margin-top: 4px; color: var(--muted); }
+.ad-storage-preview { display: flex; gap: 5px; }
+.ad-storage-preview img { width: clamp(25px,4vw,46px); height: clamp(30px,4.8vw,54px); object-fit: cover; }
+.ad-discover-link { display: flex; justify-content: flex-end; padding-top: 16px; }
 .ad-profile { padding-block: 24px 0; }
 .ad-profile .ad-avatar { width: clamp(72px,9vw,130px); font-size: clamp(38px,5vw,64px); }
 .ad-profile .ad-bio { margin-block: 8px; }

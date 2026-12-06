@@ -215,6 +215,7 @@ test('a photographed sculpture becomes an orbitable study and can be dropped on 
   await page.getByLabel('Depth (cm)').fill('42')
   await button('Prepare artworks').click()
   await button('Open storage').click()
+  await button(/Inspect Clay vessel from/).click()
   await expect(page.getByText(/Estimated volume/i).first()).toBeVisible()
   const orbit = page.locator('canvas')
   const points = await orbit.boundingBox()

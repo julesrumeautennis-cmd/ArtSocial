@@ -191,4 +191,6 @@
   .ag-intro-details .ag-enter { flex: none; }
 }
 .ag-flat-door { position: absolute; bottom: 0; border-radius: 50% 50% 0 0 / 26% 26% 0 0; background: #d5c8b5; border: 2px solid #b9ae9b; pointer-events: none; }
+.ag-flat-glazing { position: absolute; inset: 0; background: repeating-linear-gradient(to right, transparent 0 calc(20% - 3px), #70746b calc(20% - 3px) 20%), linear-gradient(#e5ece9, #b5c1ae); pointer-events: none; }
+.ag-flat-planter { position: absolute; border-radius: 50%; background: #65755a; border: 2px solid #b4b2a1; pointer-events: none; }
 .ag-flat-surface, .ag-flat-surface button, .ag-flat-surface img { user-select: none; -webkit-user-select: none; }

@@ -1,5 +1,6 @@
 import type { Artwork, Exhibition, Placement, Profile } from '../src/core/types.ts'
 import { validatePlacement } from '../src/core/layout.ts'
+import { isRoomVersion } from '../src/core/rooms.ts'
 
 export class RequestError extends Error {
   status: number
@@ -76,7 +77,7 @@ function publicProfile(value: unknown, exists: (uri: string) => boolean): Profil
 export function exhibitionRecord(value: unknown, id: string, exists: (uri: string) => boolean): Exhibition {
   const r = object(value)
   if (r.id !== id) return invalid('The exhibition identifier has changed.')
-  if (r.roomVersion !== undefined && r.roomVersion !== 'dulwich') return invalid('Unknown exhibition room.')
+  if (r.roomVersion !== undefined && !isRoomVersion(r.roomVersion)) return invalid('Unknown exhibition room.')
   if (!Array.isArray(r.artworks) || !r.artworks.length || r.artworks.length > 100) return invalid('Include between 1 and 100 artworks.')
   if (!Array.isArray(r.placements) || r.placements.length > 250) return invalid('Check the gallery installation.')
   const artworks = r.artworks.map(item => artwork(item, exists))

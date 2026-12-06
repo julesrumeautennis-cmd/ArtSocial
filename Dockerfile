@@ -12,7 +12,7 @@ ENV NODE_ENV=production PORT=4173 ARTSOCIAL_DATA_DIR=/data
 COPY --from=build /app/dist ./dist
 COPY package.json ./
 COPY server/ ./server/
-COPY src/core/types.ts src/core/catalogue.ts src/core/layout.ts ./src/core/
+COPY src/core/types.ts src/core/catalogue.ts src/core/layout.ts src/core/rooms.ts ./src/core/
 RUN mkdir /data && chown node:node /data
 VOLUME ["/data"]
 USER node

@@ -11,6 +11,7 @@
     { "source": "/visit/:id", "destination": "/index.html" },
     { "source": "/studio/:id", "destination": "/index.html" },
     { "source": "/explore", "destination": "/index.html" },
+    { "source": "/storage", "destination": "/index.html" },
     { "source": "/profile", "destination": "/index.html" }
   ]
 }

@@ -1,0 +1,27 @@
+.as-collection-scene,.as-collection-scene>canvas,.as-collection-picks,.as-storage-view>.ag-scene {width:100%;height:100%}
+.as-collection-scene {position:relative;overflow:hidden;background:#f3f2ee}
+.as-collection-scene>canvas {display:block}
+.as-collection-picks {position:absolute;inset:0}
+.as-collection-picks button {position:absolute;border:0;background:transparent;padding:0;border-radius:2px;touch-action:manipulation}
+.as-collection-picks button span {opacity:0;pointer-events:none;position:absolute;bottom:calc(100% + 6px);left:50%;transform:translateX(-50%);width:max-content;max-width:min(50vw,28ch);padding:5px 9px;border-radius:4px;background:#2f3831;color:white;font-size:12px;text-align:center;overflow-wrap:anywhere}
+.as-collection-picks button:is(:hover,:focus-visible) {z-index:1}
+.as-collection-picks button:is(:hover,:focus-visible) span {opacity:1}
+.as-collection-flat .as-collection-picks {display:grid;grid-template-columns:repeat(auto-fit,minmax(min(130px,42%),1fr));grid-auto-rows:minmax(140px,1fr);overflow:auto;gap:28px;padding:28px}
+.as-collection-flat .as-collection-picks button {position:relative;inset:auto!important;width:100%!important;height:auto!important;min-width:0;display:grid;align-content:center;justify-items:center;gap:5px}
+.as-collection-flat img {max-width:100%;max-height:min(24vh,220px);width:auto;height:auto;object-fit:contain;filter:drop-shadow(2px 5px 4px #342e281f)}
+.as-collection-flat .as-collection-picks span {position:static;transform:none;max-width:100%;opacity:1;background:transparent;color:var(--ink);padding:3px}
+.as-storage-empty {display:grid;place-items:center;text-align:center;padding:24px;background:linear-gradient(175deg,#fff 26%,#eeede7 72%,#f7f6f2)}
+.as-storage-empty h1 {font-size:clamp(40px,5.5vw,80px);margin:0}
+.as-storage-empty p {color:var(--muted);margin:12px 0 22px}
+.as-studio .as-storage-card {display:flex;flex-wrap:wrap;gap:12px 25px}
+.as-storage-card .as-storage-work {flex:1 1 160px}
+.as-storage-card .as-choose-work {width:clamp(140px,16vw,250px)}
+.as-storage-card .as-actions {gap:10px}
+.as-room-choice {min-width:125px;max-width:180px}
+.as-storage-card .as-error {flex-basis:100%}
+@media(max-width:680px) {
+  .as-studio .as-storage-card {gap:6px 14px;padding:10px 16px}
+  .as-storage-card .as-choose-work {flex:1;min-width:130px}
+  .as-storage-card .as-storage-work {flex:1.15;min-width:138px}
+  .as-studio .as-storage-work h1 {font-size:25px}
+}

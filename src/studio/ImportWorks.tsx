@@ -5,9 +5,9 @@ import { uploadAsset } from '../core/api'
 import type { Artwork, Medium } from '../core/types'
 import { acceptsImage, itemId, loadImage, mediaAccept, mediaNames, messageFrom, type SaveChanges } from './shared'
 
-type Props = { artworks: Artwork[]; media: Medium[]; save: SaveChanges; onBusy: (busy: boolean) => void; onReview: (id: string) => void }
+type Props = { artworks: Artwork[]; media: Medium[]; save: SaveChanges; onBusy: (busy: boolean) => void; onReview: (id: string) => void; onStorage: () => void }
 
-export function ImportWorks({ artworks, media, save, onBusy, onReview }: Props) {
+export function ImportWorks({ artworks, media, save, onBusy, onReview, onStorage }: Props) {
   const [medium, setMedium] = useState<Medium>(media[0] || 'painting')
   const [progress, setProgress] = useState<{ done: number; total: number; file: string } | null>(null)
   const [errors, setErrors] = useState<string[]>([])
@@ -64,7 +64,8 @@ export function ImportWorks({ artworks, media, save, onBusy, onReview }: Props) 
     {progress && <div role="status" className="as-progress"><progress aria-label="Artwork upload progress" max={progress.total} value={progress.done} /><span>{progress.done} / {progress.total} processed · {progress.file}</span></div>}
     {errors.length > 0 && <ul className="as-error" role="alert">{errors.map((e,i) => <li key={i}>{e}</li>)}</ul>}
     {!!artworks.length && <div className="as-imported"><span role="status"><Check size={14} /> {artworks.length} {artworks.length === 1 ? 'artwork' : 'artworks'} in your draft</span><div>{artworks.slice(-10).map(a => <img key={a.id} src={a.image} alt={a.title} />)}</div></div>}
-    <button className="as-primary" disabled={!!progress || !artworks.length} onClick={() => onReview(firstAdded.current || artworks[0].id)}>Review artworks<ArrowRight size={16} /></button>
+    <div className="as-row"><button className="as-primary" disabled={!!progress || !artworks.length} onClick={() => onReview(firstAdded.current || artworks[0].id)}>Review artworks<ArrowRight size={16} /></button>
+      {!!artworks.length && <button className="as-link" disabled={!!progress} onClick={onStorage}>View storage</button>}</div>
   </div></div>
 }
 

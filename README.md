@@ -1,10 +1,10 @@
 # ArtSocial
 
-A web gallery for students to hang and share work at its physical scale. The English-language prototype includes an artist studio, a white artwork reserve, a single navigable exhibition room, public exhibition links and a discovery dashboard. The public visit works on desktop and touch devices. Creating and installing a show takes place on a computer.
+A web gallery for students to hang and share work at its physical scale. The English-language prototype includes an artist studio, a private artwork reserve, three navigable exhibition rooms, public exhibition links and a discovery dashboard. The public visit works on desktop and touch devices. Creating and installing a show takes place on a computer.
 
-Open [ArtSocial](https://artsocial-mu.vercel.app/) or [visit The Shape of Light](https://artsocial-mu.vercel.app/visit/the-shape-of-light).
+Open [ArtSocial](https://artsocial-mu.vercel.app/) or visit [Light Hall](https://artsocial-mu.vercel.app/visit/the-shape-of-light), [Garden Salon](https://artsocial-mu.vercel.app/visit/studies-in-stillness) and [Dulwich Gallery](https://artsocial-mu.vercel.app/visit/after-the-tide).
 
-![The visitor’s view across the parquet towards Monet’s paintings, the roof lantern and the next gallery](docs/preview.webp)
+![The visitor’s view of suspended amber glass, sunlit stone and paintings in Light Hall](docs/preview.webp)
 
 ## Run locally
 
@@ -30,7 +30,9 @@ The hosted site serves Vite assets and a Node function from one origin. Connect 
 
 ## Fidelity
 
-Photos and paintings start with a 70 cm long side. Change either dimension to resize the whole frame proportionally. Drag works from the library onto a wall, then drag them directly on the wall to adjust the hang. Open **Position** for precise coordinates. Under **Text**, choose **Add museum label** for a 30 × 18 cm glass plaque beside the selected work, or **Draw label** to set its size on the wall. Visitors can tap a plaque to read it. The exhibition room follows the axial plan of the Dulwich Picture Gallery. [Architect’s drawing](https://collections.soane.org/ARC15718)
+Open **Profile → Your Storage** to see all your works together, including pieces outside a published show. Select any work to inspect it, or edit its record on a computer. The studio reserve shows the current exhibition’s collection.
+
+Photos and paintings start with a 70 cm long side. Change either dimension to resize the whole frame proportionally. Drag works from the library onto a wall, then drag them directly on the wall to adjust the hang. Open **Position** for precise coordinates. Under **Text**, choose **Add museum label** for a 30 × 18 cm glass plaque beside the selected work, or **Draw label** to set its size on the wall. Visitors can tap a plaque to read it. Choose Light Hall, Garden Salon or Dulwich Gallery in the studio. Dulwich follows the museum’s axial plan. [Architect’s drawing](https://collections.soane.org/ARC15718)
 
 Paintings and photographs use the original upload as the colour image with a measured support and a finish chosen from the medium. A sculpture can use an embedded GLB, a plain-background front view and an optional side view. Photo-derived volumes estimate hidden geometry. The artist can inspect the result in storage before installing it.
 

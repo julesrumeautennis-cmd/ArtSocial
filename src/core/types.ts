@@ -1,7 +1,7 @@
 export type Medium = 'painting' | 'photograph' | 'sculpture'
 export type Wall = 'north' | 'east' | 'south' | 'west'
 export type Surface = Wall | 'floor'
-export type RoomVersion = 'dulwich'
+export type RoomVersion = 'dulwich' | 'light-hall' | 'salon'
 
 export interface Artwork {
   id: string
@@ -86,6 +86,7 @@ export interface DashboardProps {
   canCreate: boolean
   onNavigate: (page: 'home' | 'explore' | 'profile') => void
   onCreate: () => void
+  onStorage: () => void
   onEdit: (id: string) => void
   onVisit: (id: string) => void
   onProfileSave: (profile: Profile) => void

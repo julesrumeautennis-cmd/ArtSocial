@@ -11,11 +11,11 @@ This project chat is the coordinator for product decisions, integration, verific
 
 ## Shared contracts
 
-Start with src/core/types.ts and docs/architecture.md. The room is 1200 × 850 × 420 cm. A placement uses the centre of its measured envelope. Each wall’s x coordinate starts on the viewer’s left and y starts at the floor. On the floor, x starts in the west and y in the north. The host and all editors use src/core/layout.ts for boundaries and collisions. Check collisions again when saving a changed size. Edges may touch. All product copy is English.
+Start with src/core/types.ts and docs/architecture.md. The shared mounting envelope is 1200 × 850 × 420 cm. A placement uses the centre of its measured envelope. Each wall’s x coordinate starts on the viewer’s left and y starts at the floor. On the floor, x starts in the west and y in the north. The host and all editors use src/core/layout.ts for boundaries and collisions. Check collisions again when saving a changed size. Edges may touch. All product copy is English.
 
 Keep the original artwork accessible. Attribute any introduced visual material in its asset directory. Preserve students’ uploaded pixels and private drafts. Distinguish a measured work, a photo-derived approximation and a supplied or reconstructed mesh in the UI.
 
-Use src/core/artwork-size.ts for the proposed 70 cm long side and aspect-linked resizing of flat works. Forward the exhibition’s roomVersion to the surface validator and gallery views. New exhibitions use the Dulwich openings in src/core/layout.ts. Unversioned hangings retain their original coordinates.
+Use src/core/artwork-size.ts for the proposed 70 cm long side and aspect-linked resizing of flat works. Forward the exhibition’s roomVersion to the surface validator and gallery views. New drafts start in Dulwich. The artist can select Light Hall or Garden Salon. src/core/rooms.ts and src/core/layout.ts define reserved surfaces and fixed architecture. Unversioned hangings retain their original coordinates.
 
 Matterport museum tours are the visual reference for the default room. Give architectural realism passes maximum reasoning effort. Judge glazing, shadows and material scale from visitor eye height, close to a window and while moving sideways, including in a landscape phone viewport.
 
