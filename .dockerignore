@@ -1,0 +1,9 @@
+.git
+.github
+node_modules
+dist
+.art-social
+.env*
+graphify-out
+test-results
+playwright-report

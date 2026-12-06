@@ -1,0 +1,50 @@
+# ArtSocial
+
+A web gallery for students to hang and share work at its physical scale. The English-language prototype includes an artist studio, a white artwork reserve, a single navigable exhibition room, public exhibition links and a discovery dashboard. The public visit works on desktop and touch devices. Creating and installing a show takes place on a computer.
+
+![The actual visitor introduction, with the installed works visible through glass](docs/preview.webp)
+
+## Run locally
+
+Use Node 24.12 or newer.
+
+```sh
+npm ci
+npm run dev
+```
+
+Open the local or network URL printed by Vite. A phone on the same Wi-Fi can visit the Mac's network URL. A visitor's link needs a host reachable from that visitor. Open **Create exhibition** on the home dashboard to start a private draft. Choose an artwork medium, upload images, review each work, open storage, then select a wall or floor and arrange the show. Use **Exhibition details** to name and publish it. **Copy exhibition link** in the visit provides the visitor URL.
+
+```sh
+npm run build
+npm start
+```
+
+The production server defaults to port 4173. Its SQLite store under `.art-social/` contains media, published manifests and visitor counts. Drafts, portfolio settings and edit rights live in the originating browser. Republishing changes the existing visitor link. The public catalogue carries installed works.
+
+## Fidelity
+
+Paintings and photographs use the original upload as the colour image with a measured support and a finish chosen from the medium. A sculpture can use an embedded GLB, a plain-background front view and an optional side view. Photo-derived volumes estimate hidden geometry. The artist can inspect the result in storage before installing it.
+
+For detailed sculpture reconstruction, set `MESHY_API_KEY` in the local server environment and open the studio through localhost. The sculpture review offers **Build detailed sculpture**. Meshy receives the front photo and up to three other views, and returns a textured GLB that the application stores with the exhibition. The integration requests Meshy 7.5, 4K geometry and PBR textures. Tests exercise submission, retries and model persistence with provider fixtures. [Meshy multi-image API](https://docs.meshy.ai/en/api/v2/multi-image-to-3d)
+
+## Verification and delivery
+
+```sh
+npx playwright install chromium
+npm run check
+```
+
+GitHub runs unit tests, production compilation, browser journeys and a container smoke test for pull requests. The protected main branch requires **Verify prototype**. A successful main run delivers `ghcr.io/julesrumeautennis-cmd/artsocial` tagged with the commit SHA and `latest`. Mount persistent storage to retain publications and originals.
+
+```sh
+docker run --rm -p 4173:4173 -v artsocial-data:/data ghcr.io/julesrumeautennis-cmd/artsocial:latest
+```
+
+## Project memory
+
+The three project chats cover the gallery, artist studio and discovery dashboard. The coordinator owns integration, shared contracts and releases. The root [agent guide](AGENTS.md) and [product architecture](docs/architecture.md) record module boundaries, placement conventions and future social features.
+
+The [interactive Graphify map](graphify-out/graph.html), [graph data](graphify-out/graph.json) and [report](graphify-out/GRAPH_REPORT.md) are versioned. Open the HTML locally to explore. With graphifyy 0.9.126 installed, run `npm run graph` after architecture changes, then `graphify query "Public exhibition revision" --budget 700`.
+
+The sample works come from the Art Institute of Chicago's public-domain collection. Architecture, floor material and cover-image credits are documented with the project. [Artwork credits](public/demo/CREDITS.md) · [Gallery sources](src/gallery/ARCHITECTURE.md) · [Cover provenance](public/dashboard/provenance.txt)
