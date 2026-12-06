@@ -3,6 +3,7 @@ import { ArrowDown, ArrowLeft, ArrowRight, ArrowUp, RotateCcw } from 'lucide-rea
 import { ITEM_MIME, WALLS, type GalleryProps, type Surface } from '../core/types'
 import { placementSize, surfaceSize } from '../core/layout'
 import { galleryEngine, type RuntimeProps } from './engine'
+import { dropPreview, hidePreview, showPreview } from './dropPreview'
 import './gallery.css'
 
 const surfaceLabel = (surface: Surface) => surface === 'floor' ? 'Floor' : surface[0].toUpperCase() + surface.slice(1) + ' wall'
@@ -16,6 +17,7 @@ function FlatView(props: RuntimeProps) {
   const { mode, artworks, placements, onPick } = props
   const surface = mode === 'floor' ? 'floor' : props.wall || 'north'
   const bounds = surfaceSize(surface)
+  const ghost = useRef<HTMLDivElement>(null)
   const draw = useRef<[number, number] | null>(null)
   function coords(el: HTMLElement, x: number, y: number): [number, number] {
     const r = el.getBoundingClientRect()
@@ -35,12 +37,20 @@ function FlatView(props: RuntimeProps) {
       else if (e.target === e.currentTarget) props.onPlace?.(surface, ...end)
       draw.current = null
     }}
-    onDragOver={e => { if (e.dataTransfer.types.includes(ITEM_MIME)) e.preventDefault() }}
-    onDrop={e => { e.preventDefault(); const id = e.dataTransfer.getData(ITEM_MIME); if (id) props.onPlace?.(surface, ...coords(e.currentTarget, e.clientX, e.clientY), id) }}>
+    onDragOver={e => {
+      if (!e.dataTransfer.types.includes(ITEM_MIME) || !ghost.current) return
+      e.preventDefault()
+      const r = e.currentTarget.getBoundingClientRect()
+      const candidate = dropPreview(props, e.dataTransfer, surface, coords(e.currentTarget, e.clientX, e.clientY))
+      if (candidate) showPreview(ghost.current, candidate, e.clientX - r.left, e.clientY - r.top, r.width / bounds.width, r.height / bounds.height)
+    }}
+    onDragLeave={() => { if (ghost.current) hidePreview(ghost.current) }}
+    onDrop={e => { if (ghost.current) hidePreview(ghost.current); e.preventDefault(); const id = e.dataTransfer.getData(ITEM_MIME); if (id) props.onPlace?.(surface, ...coords(e.currentTarget, e.clientX, e.clientY), id) }}>
     {placements.filter(p => p.surface === surface).map(p => {
       const size = placementSize(p, artworks), work = artworks.find(w => w.id === p.artworkId)
       return <button key={p.id} disabled={!work || props.drawLabel} aria-label={work?.title || p.text} onClick={() => work && onPick?.(work.id)} style={{ left: p.x / bounds.width * 100 + '%', top: (surface === 'floor' ? p.y / bounds.height : 1 - p.y / bounds.height) * 100 + '%', width: size.width / bounds.width * 100 + '%', height: size.height / bounds.height * 100 + '%' }}>{work ? <img src={work.image} alt={work.title}/> : p.text}</button>
     })}
+    <div ref={ghost} className="ag-draw-rectangle" aria-hidden="true"/>
   </div></div>
   const selected = artworks.find(w => w.id === props.activeArtworkId) || artworks[0]
   const display = mode === 'storage' ? selected ? [selected] : [] : artworks.filter(w => placements.some(p => p.artworkId === w.id))

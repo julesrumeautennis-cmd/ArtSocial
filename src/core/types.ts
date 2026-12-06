@@ -48,6 +48,7 @@ export interface Profile {
   bio: string
   email?: string
   website?: string
+  socials?: string[]
   cv?: string
   avatar?: string
 }

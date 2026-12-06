@@ -14,3 +14,5 @@ These reproductions are marked as public domain by the Art Institute of Chicago 
 | 111436 | The Basket of Apples | Paul Cezanne | [c. 1893](https://www.artic.edu/artworks/111436) |
 | 110982 | Still Life with Flowers | Odilon Redon | [1905](https://www.artic.edu/artworks/110982) |
 | 20534 | Roses in a Bowl | Henri Fantin-Latour | [1881](https://www.artic.edu/artworks/20534) |
+| 36848 | The Great Wave, Sète | Gustave Le Gray | [1857](https://www.artic.edu/artworks/36848) |
+| 6727 | Portrait of Balzac | Auguste Rodin | [Modeled 1893, cast 1926–33](https://www.artic.edu/artworks/6727) |

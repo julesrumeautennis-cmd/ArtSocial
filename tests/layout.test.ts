@@ -35,3 +35,10 @@ test('all curated installations satisfy the same rules as student shows', () => 
     assert.equal(validatePlacement(place, exhibit.artworks, exhibit.placements), null, exhibit.title)
   }
 })
+test('a floor sculpture cannot cross the ceiling or interpenetrate a wall-mounted relief', () => {
+  const statue: Artwork = { ...art[1], medium: 'sculpture', mount: 'floor', depth: 100, height: 200 }
+  const floor: Placement = { ...two, surface: 'floor', x: 100, y: 50 }
+  assert.match(validatePlacement(floor, [art[0], statue], [one])!, /overlap/)
+  assert.equal(validatePlacement({ ...floor, y: 52.7 }, [art[0], statue], [one]), null)
+  assert.match(validatePlacement(floor, [{ ...statue, height: 421 }], [])!, /inside/)
+})

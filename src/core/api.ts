@@ -16,8 +16,10 @@ export async function uploadAsset(file: File): Promise<string> {
 export function getPublished() { return request<Exhibition[]>('/api/exhibitions') }
 export function getExhibition(id: string) { return request<Exhibition>('/api/exhibitions/' + encodeURIComponent(id)) }
 export function publishExhibition(item: Exhibition, secret: string) {
+  const installed = new Set(item.placements.map(p => p.artworkId))
+  const artworks = item.artworks.filter(a => installed.has(a.id)).map(({ notes: _notes, ...work }) => work)
   return request<Exhibition>('/api/exhibitions/' + encodeURIComponent(item.id), { method: 'PUT',
-    headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + secret }, body: JSON.stringify(item) })
+    headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + secret }, body: JSON.stringify({ ...item, artworks }) })
 }
 export function registerVisit(id: string) {
   return request<{views: number}>('/api/exhibitions/' + encodeURIComponent(id) + '/visits', { method: 'POST' })

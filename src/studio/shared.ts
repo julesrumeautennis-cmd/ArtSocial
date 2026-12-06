@@ -11,6 +11,14 @@ export const acceptsImage = (file: File) => ['image/jpeg', 'image/png', 'image/w
 export const messageFrom = (reason: unknown) => reason instanceof Error ? reason.message : 'Something went wrong. Please try again.'
 export const sessionKey = (id: string) => 'artsocial.studio.v1.' + id
 
+export const validDimension = (value: number) => Number.isFinite(value) && value > 0 && value <= 20000
+
+export function requireMeasurements(workspace: Workspace, exhibition: Exhibition): Workspace {
+  if (['start', 'materials', 'import', 'review'].includes(workspace.stage)) return workspace
+  const missing = exhibition.artworks.find(a => !validDimension(a.width) || !validDimension(a.height))
+  return missing ? { ...workspace, stage: 'review', artworkId: missing.id } : workspace
+}
+
 export function restore(exhibition: Exhibition): Workspace {
   const initial: Workspace = {
     stage: exhibition.placements.length ? 'overview' : exhibition.artworks.length ? 'review' : 'start',
@@ -19,20 +27,20 @@ export function restore(exhibition: Exhibition): Workspace {
   }
   try {
     const stored = JSON.parse(localStorage.getItem(sessionKey(exhibition.id)) || 'null')
-    if (!stored) return initial
+    if (!stored) return requireMeasurements(initial, exhibition)
     const media = mediaTypes.filter(type => stored.media?.includes(type))
     const early = ['start', 'materials', 'import']
     const later = ['review', 'prepare', 'storage', 'overview', 'editor', 'preview', 'details']
     const stage = early.includes(stored.stage) || (exhibition.artworks.length && later.includes(stored.stage)) ? stored.stage : initial.stage
-    return {
+    return requireMeasurements({
       stage: stage === 'import' && !media.length ? 'materials' : stage,
       media: media.length ? media : initial.media,
       artworkId: exhibition.artworks.find(work => work.id === stored.artworkId)?.id || initial.artworkId,
       editingStored: stored.editingStored === true,
       previewBack: ['details', 'overview', 'editor'].includes(stored.previewBack) ? stored.previewBack : 'overview',
       surface: ['north', 'east', 'south', 'west', 'floor'].includes(stored.surface) ? stored.surface : 'north',
-    }
-  } catch { return initial }
+    }, exhibition)
+  } catch { return requireMeasurements(initial, exhibition) }
 }
 
 export function loadImage(url: string): Promise<HTMLImageElement> {

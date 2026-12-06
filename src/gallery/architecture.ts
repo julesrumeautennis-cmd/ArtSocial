@@ -106,6 +106,22 @@ function ceiling(plaster: THREE.Texture, manager: THREE.LoadingManager) {
   for (const x of [-3.35, 0, 3.35]) {
     box(roof, steel, .09, .145, D, x, H - .075, 0)
     box(roof, flange, .145, .025, D, x, H - .152, 0)
+    const body = paint(0xc1bfb6, .35), black = paint(0x434440, .54), lens = basic(0xfff2d7)
+    for (const end of [-1, 1]) {
+      const z = end * 3.34
+      box(roof, black, .105, .095, .15, x, H - .195, z)
+      box(roof, housing, .026, .12, .042, x + .043, H - .27, z)
+      const axis = new THREE.Vector3(.16, -.6, end * .78).normalize()
+      const center = new THREE.Vector3(x, H - .34, z)
+      for (const [r, length, offset, material] of [
+        [.076, .19, 0, body], [.078, .028, .084, black], [.055, .008, .101, lens],
+      ] as const) {
+        const cylinder = new THREE.Mesh(new THREE.CylinderGeometry(r, r, length, 18), material)
+        cylinder.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), axis)
+        cylinder.position.copy(center).addScaledVector(axis, offset)
+        roof.add(cylinder)
+      }
+    }
     for (const z of [-3.05, -1.01, 1.01, 3.05]) {
       box(roof, housing, .046, .041, 1.64, x + .29, H - .245, z)
       box(roof, light, .037, .009, 1.62, x + .29, H - .269, z)

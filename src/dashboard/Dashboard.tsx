@@ -113,6 +113,7 @@ async function uploadAvatar(source: string) {
 
 function ProfileEditor({ profile, save, close }: {profile: Profile, save: DashboardProps['onProfileSave'], close: () => void}) {
   const [info, setInfo] = useState(profile)
+  const [socialText, setSocialText] = useState(profile.socials?.join('\n') || '')
   const [error, setError] = useState('')
   const [loading, setLoading] = useState(false)
   const update = (key: keyof Profile, value: string) => setInfo(old => ({ ...old, [key]: value }))
@@ -132,6 +133,17 @@ function ProfileEditor({ profile, save, close }: {profile: Profile, save: Dashbo
     if (loading) return
     if (!info.name.trim() || info.name.trim().length > 140) { setError('Enter a name of up to 140 characters.'); return }
     if (info.bio.length > 3000) { setError('Keep your bio within 3,000 characters.'); return }
+    const lines = socialText.split(/\r?\n/).map(line => line.trim()).filter(Boolean)
+    if (lines.length > 4) { setError('Add up to four social links.'); return }
+    const socials: string[] = []
+    for (const line of lines) {
+      const link = webLink(line)
+      if (!link || link.length > 2000 || /\s/.test(line)) {
+        setError('Enter one valid social profile URL per line, up to 2,000 characters each.')
+        return
+      }
+      if (!socials.includes(link)) socials.push(link)
+    }
     const website = webLink(info.website)
     const cv = webLink(info.cv)
     if ((info.website?.trim() && !website) || (info.cv?.trim() && !cv)) { setError('Enter a valid website or CV link.'); return }
@@ -140,7 +152,7 @@ function ProfileEditor({ profile, save, close }: {profile: Profile, save: Dashbo
     setError('')
     try {
       const avatar = info.avatar?.startsWith('data:image/') ? await uploadAvatar(info.avatar) : info.avatar
-      save({ ...info, name: info.name.trim(), email: info.email?.trim(), cv, website, avatar })
+      save({ ...info, name: info.name.trim(), email: info.email?.trim(), cv, website, avatar, socials })
       close()
     } catch (reason) {
       setError(reason instanceof Error ? reason.message : 'Could not save the profile.')
@@ -152,6 +164,7 @@ function ProfileEditor({ profile, save, close }: {profile: Profile, save: Dashbo
     <label>Name<input required maxLength={140} value={info.name} onChange={e => update('name', e.target.value)}/></label>
     <label>Bio<textarea maxLength={3000} rows={4} value={info.bio} onChange={e => update('bio', e.target.value)}/></label>
     {(['website', 'cv', 'email'] as const).map(key => <label key={key}>{key === 'cv' ? 'CV link' : key === 'email' ? 'Contact email' : 'Website'}<input maxLength={key === 'email' ? 254 : 2000} type={key === 'email' ? 'email' : 'text'} value={info[key] || ''} onChange={e => update(key, e.target.value)}/></label>)}
+    <label>Social links (up to four)<textarea rows={3} placeholder="One profile URL per line" value={socialText} onChange={e => setSocialText(e.target.value)}/></label>
     {error && <p role="alert">{error}</p>}<div className="ad-form-actions"><button type="submit" disabled={loading} className="ad-button ad-dark"><Check size={16}/> Save changes</button><button className="ad-link" type="button" onClick={close}>Cancel</button></div>
   </form>
 }
@@ -165,7 +178,7 @@ function Portfolio(props: DashboardProps) {
   const { profile } = props
   return editing ? <ProfileEditor profile={profile} close={() => setEditing(false)} save={props.onProfileSave}/> : <>
     <section className="ad-profile"><Avatar profile={profile}/><div className="ad-profile-info"><p className="ad-eyebrow">Artist portfolio</p><h1>{profile.name}</h1>{profile.bio && <p className="ad-bio">{profile.bio}</p>}
-    <div className="ad-social">{webLink(profile.website) && <a href={webLink(profile.website)} target="_blank" rel="noreferrer"><Globe/> Website</a>}{webLink(profile.cv) && <a href={webLink(profile.cv)} target="_blank" rel="noreferrer"><FileText/> CV</a>}{profile.email && <a href={'mailto:' + profile.email}><Mail/> Email</a>}</div></div>
+    <div className="ad-social">{webLink(profile.website) && <a href={webLink(profile.website)} target="_blank" rel="noreferrer"><Globe/> Website</a>}{webLink(profile.cv) && <a href={webLink(profile.cv)} target="_blank" rel="noreferrer"><FileText/> CV</a>}{Array.from(new Set(profile.socials?.map(webLink))).filter((url): url is string => Boolean(url)).map(url => <a key={url} href={url} target="_blank" rel="noreferrer"><ArrowUpRight/>{new URL(url).hostname.replace(/^www\./, '')}</a>)}{profile.email && <a href={'mailto:' + profile.email}><Mail/> Email</a>}</div></div>
     <button className="ad-button ad-outline" onClick={() => setEditing(true)}><Pencil size={14}/> Edit profile</button></section><Collection {...props}/></>
 }
 

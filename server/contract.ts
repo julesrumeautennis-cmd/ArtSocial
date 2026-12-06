@@ -62,7 +62,9 @@ function publicProfile(value: unknown, exists: (uri: string) => boolean): Profil
     catch { return undefined }
   }
   return { name: field(r.name, 140, 'profile name', true), bio: field(r.bio || '', 3000, 'profile biography'),
-    website: link(r.website), cv: link(r.cv), email: typeof r.email === 'string' && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(r.email) ? r.email.slice(0, 254) : undefined,
+    website: link(r.website), cv: link(r.cv),
+    socials: Array.isArray(r.socials) ? [...new Set(r.socials.slice(0, 4).map(link).filter((url): url is string => !!url))] : undefined,
+    email: typeof r.email === 'string' && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(r.email) ? r.email.slice(0, 254) : undefined,
     avatar: typeof r.avatar === 'string' && mediaPath.test(r.avatar) && !r.avatar.endsWith('.glb') && exists(r.avatar) ? r.avatar : undefined }
 }
 export function exhibitionRecord(value: unknown, id: string, exists: (uri: string) => boolean): Exhibition {

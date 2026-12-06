@@ -2,6 +2,8 @@
 
 A web gallery for students to hang and share work at its physical scale. The English-language prototype includes an artist studio, a white artwork reserve, a single navigable exhibition room, public exhibition links and a discovery dashboard. The public visit works on desktop and touch devices. Creating and installing a show takes place on a computer.
 
+![The actual visitor introduction, with the installed works visible through glass](docs/preview.webp)
+
 ## Run locally
 
 Use Node 24.12 or newer.

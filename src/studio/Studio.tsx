@@ -6,7 +6,7 @@ import { WALLS, type StudioProps, type Surface } from '../core/types'
 import ArtworkReview from './ArtworkReview'
 import LayoutEditor from './LayoutEditor'
 import { ImportWorks, PrepareWorks } from './ImportWorks'
-import { mediaNames, mediaTypes, messageFrom, restore, sessionKey, surfaceName, type SaveChanges, type Stage, type Workspace } from './shared'
+import { mediaNames, mediaTypes, messageFrom, requireMeasurements, restore, sessionKey, surfaceName, type SaveChanges, type Stage, type Workspace } from './shared'
 import './studio.css'
 
 const icons = { painting: ImageIcon, photograph: Camera, sculpture: Box }
@@ -37,7 +37,8 @@ function WorkspaceView({ exhibition, onSave, onPublish, onExit }: StudioProps) {
   }
   function go(next: Stage, changes: Partial<Workspace> = {}) {
     setError(''); setSurfaceMenu(false)
-    setWorkspace(w => ({ ...w, ...changes, stage: next }))
+    const draft = current.current
+    setWorkspace(w => requireMeasurements({ ...w, ...changes, stage: next }, draft))
   }
   function editSurface(s: Surface) { go('editor', { surface: s }) }
   function preview() { go('preview', { previewBack: stage }) }

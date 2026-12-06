@@ -14,6 +14,27 @@ export function placementSize(placement: Placement, artworks: Artwork[]) {
   }
 }
 
+type Interval = [number, number]
+type Volume = [Interval, Interval, Interval]
+const centred = (at: number, span: number): Interval => [at - span / 2, at + span / 2]
+const epsilon = 0.000001
+
+function volume(placement: Placement, artworks: Artwork[]): Volume {
+  const work = artworks.find(a => a.id === placement.artworkId)
+  const width = work?.width ?? placement.width ?? 0
+  const height = work?.height ?? placement.height ?? 0
+  const depth = work ? work.depth ?? (work.medium === 'sculpture' ? width : 2.7) : 0.3
+  const { x, y } = placement
+  // West-to-east, vertical, north-to-south, in centimetres.
+  switch (placement.surface) {
+    case 'north': return [centred(x, width), centred(y, height), [0, depth]]
+    case 'east': return [[ROOM.width - depth, ROOM.width], centred(y, height), centred(x, width)]
+    case 'south': return [centred(ROOM.width - x, width), centred(y, height), [ROOM.depth - depth, ROOM.depth]]
+    case 'west': return [[0, depth], centred(y, height), centred(ROOM.depth - x, width)]
+    case 'floor': return [centred(x, width), [0, height], centred(y, depth)]
+  }
+}
+
 export function validatePlacement(candidate: Placement, artworks: Artwork[], placements: Placement[]): string | null {
   if (candidate.surface !== 'floor' && !WALLS.includes(candidate.surface)) return 'Choose a gallery surface.'
   const art = artworks.find(item => item.id === candidate.artworkId)
@@ -31,16 +52,18 @@ export function validatePlacement(candidate: Placement, artworks: Artwork[], pla
   if (![candidate.x, candidate.y, size.width, size.height].every(Number.isFinite) || size.width <= 0 || size.height <= 0) {
     return 'Enter positive dimensions and a position.'
   }
-  const epsilon = 0.000001
   if (candidate.x - size.width / 2 < -epsilon || candidate.y - size.height / 2 < -epsilon ||
       candidate.x + size.width / 2 > bounds.width + epsilon || candidate.y + size.height / 2 > bounds.height + epsilon) {
     return 'The whole work must fit on this surface.'
   }
+  const envelope = volume(candidate, artworks)
+  const room = [ROOM.width, ROOM.height, ROOM.depth]
+  if (envelope.some(([lo, hi], axis) => !Number.isFinite(lo + hi) || hi <= lo || lo < -epsilon || hi > room[axis] + epsilon)) {
+    return 'The work must fit inside the room, including its height and depth.'
+  }
   for (const other of others) {
-    if (candidate.surface !== other.surface) continue
-    const box = placementSize(other, artworks)
-    if (Math.abs(candidate.x - other.x) < (size.width + box.width) / 2 - epsilon &&
-        Math.abs(candidate.y - other.y) < (size.height + box.height) / 2 - epsilon) {
+    const neighbour = volume(other, artworks)
+    if (envelope.every(([lo, hi], axis) => Math.min(hi, neighbour[axis][1]) - Math.max(lo, neighbour[axis][0]) > epsilon)) {
       return 'These works overlap. Their edges can touch.'
     }
   }

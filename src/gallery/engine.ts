@@ -4,6 +4,7 @@ import { type GalleryProps, type Surface, type Wall, WALLS, ITEM_MIME } from '..
 import { buildRoom, lightRoom } from './architecture'
 import { D, W, H, disposeObject, surfaceCoordinates, surfacePoint, surfaceWidth, wallAngle } from './space'
 import { buildWorks } from './works'
+import { dropPreview, hidePreview, showPreview } from './dropPreview'
 
 export interface RuntimeProps extends GalleryProps {
   paused?: boolean
@@ -127,7 +128,8 @@ export function galleryEngine(canvas: HTMLCanvasElement, rectangle: HTMLDivEleme
     camera.position.copy(latest().intro ? start : finish)
     const look = point.clone()
     if (hasWall && !latest().wall) {
-      const glimpse = new THREE.Vector3(-side * 1.55, .05, .62).applyAxisAngle(new THREE.Vector3(0,1,0), wallAngle[busiest])
+      const wide = canvas.clientWidth > canvas.clientHeight
+      const glimpse = new THREE.Vector3(-side * (wide ? 1.55 : .25), .05, wide ? .62 : .15).applyAxisAngle(new THREE.Vector3(0,1,0), wallAngle[busiest])
       look.add(glimpse)
     }
     camera.lookAt(look)
@@ -220,12 +222,16 @@ export function galleryEngine(canvas: HTMLCanvasElement, rectangle: HTMLDivEleme
     camera.updateMatrixWorld()
     raycaster.setFromCamera(new THREE.Vector2((x - rect.left) / rect.width * 2 - 1, 1 - (y - rect.top) / rect.height * 2), camera)
   }
-  function pick(x: number, y: number) {
+  function pickSurface(x: number, y: number) {
     ray(x, y)
     const hit = raycaster.intersectObjects(surfaces.filter(s => s.parent?.visible), false)[0]
     const surface = hit?.object.userData.surface as Surface | undefined
+    return { surface, coords: hit && surface ? surfaceCoordinates(surface, hit.point) : undefined }
+  }
+  function pick(x: number, y: number) {
+    const position = pickSurface(x, y)
     const work = raycaster.intersectObjects(group.children.filter(o => o.visible), true).find(h => workId(h))
-    return { surface, coords: hit && surface ? surfaceCoordinates(surface, hit.point) : undefined, id: workId(work) }
+    return { ...position, id: workId(work) }
   }
   let hover: Surface | undefined
   function highlight(surface?: Surface) {
@@ -286,9 +292,19 @@ export function galleryEngine(canvas: HTMLCanvasElement, rectangle: HTMLDivEleme
     }
   }, { signal })
   canvas.addEventListener('dragover', e => {
-    if (elevation && e.dataTransfer?.types.includes(ITEM_MIME)) { e.preventDefault(); e.dataTransfer.dropEffect = 'move' }
+    if (!elevation || !e.dataTransfer?.types.includes(ITEM_MIME) || !(camera instanceof THREE.OrthographicCamera)) return
+    e.preventDefault()
+    e.dataTransfer.dropEffect = 'move'
+    const { coords } = pickSurface(e.clientX, e.clientY)
+    const preview = coords && dropPreview(latest(), e.dataTransfer, activeSurface, coords)
+    if (!preview) { hidePreview(rectangle); return }
+    const rect = canvas.getBoundingClientRect()
+    showPreview(rectangle, preview, e.clientX - rect.left, e.clientY - rect.top, rect.width / ((camera.right - camera.left) * 100), rect.height / ((camera.top - camera.bottom) * 100))
   }, { signal })
+  canvas.addEventListener('dragleave', () => hidePreview(rectangle), { signal })
+  window.addEventListener('dragend', () => hidePreview(rectangle), { signal })
   canvas.addEventListener('drop', e => {
+    hidePreview(rectangle)
     if (!elevation) return
     const id = e.dataTransfer?.getData(ITEM_MIME)
     if (!id) return
@@ -308,7 +324,11 @@ export function galleryEngine(canvas: HTMLCanvasElement, rectangle: HTMLDivEleme
     scene.remove(group)
     disposeObject(group)
     const props = latest()
-    const works = buildWorks(props, { manager, alive: () => !disposed && version === generation, invalidate, error: feedback.error, study: message => { if (storage) feedback.study(message) } }, props.storagePhoto)
+    const mobile = matchMedia('(pointer: coarse)').matches
+    const textureCount = storage ? 1 : Math.max(1, props.placements.filter(p => p.artworkId).length)
+    // Cap only the display copy. The catalogue retains the full original file.
+    const textureLimit = Math.min(mobile ? 2048 : 3072, Math.floor(Math.sqrt((mobile ? 14e6 : 32e6) / textureCount)))
+    const works = buildWorks(props, { manager, textureLimit, alive: () => !disposed && version === generation, invalidate, error: feedback.error, study: message => { if (storage) feedback.study(message) } }, props.storagePhoto)
     group = works.group; colliders = works.colliders
     scene.add(group)
     group.updateMatrixWorld(true)

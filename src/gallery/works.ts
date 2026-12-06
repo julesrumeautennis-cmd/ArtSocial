@@ -1,13 +1,12 @@
 import * as THREE from 'three'
 import { estimateStudy } from './silhouette'
-import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js'
 import type { Artwork, GalleryProps, Placement, Surface } from '../core/types'
 import { box, disposeObject, surfacePoint, wallAngle } from './space'
 
 const mat = (color: number, roughness = .7) => new THREE.MeshStandardMaterial({ color, roughness })
 const solid = (color: number) => new THREE.MeshBasicMaterial({ color })
 const plane = (width: number, height: number, material: THREE.Material) => new THREE.Mesh(new THREE.PlaneGeometry(width, height), material)
-const metres = (n: number | undefined, fallback: number) => Math.max(.005, Number.isFinite(n) ? n! / 100 : fallback)
+const metres = (n: number | undefined, fallback: number) => n !== undefined && Number.isFinite(n) && n > 0 ? n / 100 : fallback
 
 function canvasTexture(width: number, height: number, draw: (ctx: CanvasRenderingContext2D) => void) {
   const canvas = document.createElement('canvas')
@@ -98,6 +97,7 @@ function finishTexture(technique: string) {
 
 interface LoadContext {
   manager: THREE.LoadingManager
+  textureLimit?: number
   alive: () => boolean
   invalidate: () => void
   error: (message: string) => void
@@ -118,6 +118,20 @@ function imageFace(work: Artwork, url: string, width: number, height: number, ct
     if (!ctx.alive()) { t.dispose(); return }
     const source = t.image as HTMLImageElement
     const ratio = source.naturalWidth / source.naturalHeight
+    const limit = ctx.textureLimit ?? 2048
+    const scale = Math.min(1, limit / Math.max(source.naturalWidth, source.naturalHeight))
+    if (scale < 1) {
+      const display = document.createElement('canvas')
+      display.width = Math.max(1, Math.round(source.naturalWidth * scale))
+      display.height = Math.max(1, Math.round(source.naturalHeight * scale))
+      const graphics = display.getContext('2d')
+      if (graphics) {
+        graphics.drawImage(source, 0, 0, display.width, display.height)
+        const displayTexture: THREE.Texture<HTMLImageElement | HTMLCanvasElement> = t
+        displayTexture.image = display
+        displayTexture.needsUpdate = true
+      }
+    }
     if (ratio > 0) {
       face.scale.x = Math.min(1, height * ratio / width)
       face.scale.y = Math.min(1, width / ratio / height)
@@ -233,7 +247,9 @@ function sculpture(work: Artwork, ctx: LoadContext, w: number, h: number, d: num
     } catch { if (ctx.alive()) photoOnly() }
   }
   if (work.model) {
-    new GLTFLoader(ctx.manager).load(work.model, gltf => {
+    const modelUrl = work.model
+    import('./model').then(({ loadModel }) => ctx.alive() ? loadModel(modelUrl, ctx.manager) : null).then(gltf => {
+      if (!gltf) return
       if (!ctx.alive()) { disposeObject(gltf.scene); return }
       const bounds = new THREE.Box3().setFromObject(gltf.scene, true)
       const size = bounds.getSize(new THREE.Vector3()), center = bounds.getCenter(new THREE.Vector3())
@@ -249,7 +265,7 @@ function sculpture(work: Artwork, ctx: LoadContext, w: number, h: number, d: num
       scaled.add(gltf.scene)
       group.add(scaled)
       ctx.invalidate()
-    }, undefined, () => {
+    }).catch(() => {
       if (!ctx.alive()) return
       ctx.error('A sculpture model is unavailable. Showing its photographic study.')
       showStudy()
@@ -278,7 +294,7 @@ export function buildWorks(props: GalleryProps, ctx: LoadContext, storagePhoto?:
         ? sculpture(work, ctx, w, h, d, props.mode === 'floor', storagePhoto || '')
         : frame(work, ctx, w, h, d, storage)
       if (!storage) {
-        item.position.copy(surfacePoint(p.surface, p.x, p.y, .0008))
+        item.position.copy(surfacePoint(p.surface, p.x, p.y, 0))
         if (p.surface !== 'floor') {
           item.rotation.y = wallAngle[p.surface]
           if (work.medium === 'sculpture') {
@@ -296,7 +312,7 @@ export function buildWorks(props: GalleryProps, ctx: LoadContext, storagePhoto?:
       item.userData.artworkId = work.id
     } else if (p.text) {
       item = caption(p.text, metres(p.width, .55), metres(p.height, .2))
-      item.position.copy(surfacePoint(p.surface, p.x, p.y, .009))
+      item.position.copy(surfacePoint(p.surface, p.x, p.y, .0025))
       if (p.surface === 'floor') item.rotation.x = -Math.PI / 2
       else item.rotation.y = wallAngle[p.surface]
     } else continue

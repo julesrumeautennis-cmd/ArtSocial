@@ -23,13 +23,13 @@ export function ImportWorks({ artworks, media, save, onBusy, onReview }: Props) 
         try {
           if (!acceptsImage(file)) throw new Error('Choose a JPEG, PNG or WebP image.')
           const preview = URL.createObjectURL(file)
-          let image: HTMLImageElement
-          try { image = await loadImage(preview) } finally { URL.revokeObjectURL(preview) }
+          try { await loadImage(preview) } finally { URL.revokeObjectURL(preview) }
           const url = await uploadAsset(file)
           const id = itemId()
           const work: Artwork = {
             id, image: url, title: file.name.replace(/\.[^.]+$/, '').replace(/[_-]+/g, ' ').trim().slice(0, 200) || 'Untitled',
-            medium, width: 60, height: Math.max(1, Math.round(60 * image.naturalHeight / image.naturalWidth)), texture: '', description: '',
+            // Zero represents an unmeasured dimension in the private working copy.
+            medium, width: 0, height: 0, texture: '', description: '',
             mount: medium === 'sculpture' ? 'floor' : 'wall',
           }
           save(current => ({ ...current, artworks: [...current.artworks, work], cover: current.cover || url }))

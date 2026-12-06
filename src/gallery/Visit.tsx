@@ -24,21 +24,23 @@ function ArtRecord({ art, artist, onBack }: { art: Artwork, artist: string, onBa
 }
 
 function ArtistRecord({ profile }: { profile: Profile }) {
-  function webLink(raw?: string) {
+  function webLink(raw?: string, base?: string) {
     if (!raw?.trim()) return undefined
     try {
-      const url = new URL(raw, window.location.origin)
-      return ['https:', 'http:'].includes(url.protocol) ? url.href : undefined
+      const url = new URL(raw, base)
+      return ['https:', 'http:'].includes(url.protocol) ? url : undefined
     } catch { return undefined }
   }
-  const site = webLink(profile.website), cv = webLink(profile.cv)
+  const site = webLink(profile.website, window.location.origin), cv = webLink(profile.cv, window.location.origin)
+  const socials = (profile.socials ?? []).map(raw => webLink(raw)).filter((url): url is URL => !!url)
   return <div className="ag-artist-record">
     {profile.avatar && <img className="ag-portrait" src={profile.avatar} alt={profile.name}/>}
     <p className="ag-author">Exhibiting artist</p><h2>{profile.name}</h2>
     {profile.bio && <p className="ag-description">{profile.bio}</p>}
     <div className="ag-artist-links">
-      {site && <a href={site} target="_blank" rel="noreferrer">Website <ArrowUpRight size={14}/></a>}
-      {cv && <a href={cv} target="_blank" rel="noreferrer">Artist CV <ArrowUpRight size={14}/></a>}
+      {site && <a href={site.href} target="_blank" rel="noreferrer">Website <ArrowUpRight size={14}/></a>}
+      {cv && <a href={cv.href} target="_blank" rel="noreferrer">Artist CV <ArrowUpRight size={14}/></a>}
+      {socials.map(url => <a key={url.href} href={url.href} target="_blank" rel="noreferrer">{url.hostname.replace(/^www\./i, '')} <ArrowUpRight size={14}/></a>)}
       {profile.email && <a href={'mailto:' + profile.email}>Email artist <ArrowUpRight size={14}/></a>}
     </div>
   </div>

@@ -4,7 +4,7 @@ import SculptureReconstruction from '../core/SculptureReconstruction'
 import { uploadAsset } from '../core/api'
 import { validatePlacement } from '../core/layout'
 import type { Artwork, Exhibition, Medium } from '../core/types'
-import { acceptsImage, loadImage, mediaAccept, mediaNames, messageFrom, type SaveChanges } from './shared'
+import { acceptsImage, loadImage, mediaAccept, mediaNames, messageFrom, validDimension, type SaveChanges } from './shared'
 
 type DimensionInput = [string, string, (value: string) => void]
 
@@ -20,8 +20,8 @@ type Props = {
 }
 
 export default function ArtworkReview({ work, exhibition, media, save, onSelect, onDone, onBusy, fromStorage }: Props) {
-  const [width, setWidth] = useState(String(work.width))
-  const [height, setHeight] = useState(String(work.height))
+  const [width, setWidth] = useState(work.width > 0 ? String(work.width) : '')
+  const [height, setHeight] = useState(work.height > 0 ? String(work.height) : '')
   const [depth, setDepth] = useState(work.depth ? String(work.depth) : '')
   const dimensions: DimensionInput[] = [['Width (cm)', width, setWidth], ['Height (cm)', height, setHeight], ['Depth (cm)', depth, setDepth]]
   const [error, setError] = useState('')
@@ -32,10 +32,14 @@ export default function ArtworkReview({ work, exhibition, media, save, onSelect,
   function patch(changes: Partial<Artwork>) {
     save(current => ({ ...current, artworks: current.artworks.map(a => a.id === work.id ? { ...a, ...changes } : a) }))
   }
-  function commitScale(values = [width, height, depth]) {
+  function commitScale(values: string[], requireBoth = false) {
     const [w, h, d] = values
     const size = { width: Number(w), height: Number(h), depth: d.trim() ? Number(d) : undefined }
-    if (![size.width, size.height, ...(size.depth === undefined ? [] : [size.depth])].every(n => Number.isFinite(n) && n > 0 && n <= 20000)) {
+    if ((requireBoth || existing) && (!w || !h)) {
+      setError('Enter the measured width and height in centimetres.')
+      return false
+    }
+    if (values.some(value => value !== '' && !validDimension(Number(value)))) {
       setError('Enter dimensions greater than zero and up to 20,000 cm.')
       return false
     }
@@ -50,7 +54,7 @@ export default function ArtworkReview({ work, exhibition, media, save, onSelect,
   }
   function step(next: () => void) {
     if (!work.title.trim()) { setError('Give this work a title.'); return }
-    if (commitScale()) next()
+    if (commitScale([width, height, depth], true)) next()
   }
   async function attach(files: File[], kind: 'image' | 'views' | 'model') {
     if (!files.length || busy) return
@@ -99,12 +103,12 @@ export default function ArtworkReview({ work, exhibition, media, save, onSelect,
             patch({ mount: e.target.value as 'wall' | 'floor' })
           }}><option value="wall">On a wall</option>{work.medium === 'sculpture' && <option value="floor">On the floor</option>}</select></label>
         </div>
-        <p className="as-note">Confirm the physical dimensions for installation at true scale.</p>
+        <p className="as-note">Enter the measured width and height of the work.</p>
         <div className="as-measures">{dimensions.map(([label, value, update], i) =>
           <label key={label}>{label}<input type="number" step="any" min="0" max={20000} required={i < 2} placeholder={i === 2 ? 'Optional' : undefined} value={value} onChange={e => {
             update(e.target.value)
             commitScale(dimensions.map(([, saved], n) => n === i ? e.target.value : saved))
-          }} onBlur={() => commitScale()} /></label>
+          }} /></label>
         )}</div>
         <label>Technique / texture<input maxLength={400} value={work.texture} placeholder="e.g. Oil on linen" onChange={e => patch({ texture: e.target.value })} /></label>
         <label>Description<textarea maxLength={6000} rows={2} value={work.description} onChange={e => patch({ description: e.target.value })} /></label>
@@ -131,7 +135,7 @@ export default function ArtworkReview({ work, exhibition, media, save, onSelect,
       {busy && <p role="status">{busy}</p>}
       {error && <p className="as-error" role="alert">{error}</p>}
       <div className="as-actions">
-        {!fromStorage && index > 0 && <button type="button" className="as-quiet" disabled={!!busy} onClick={() => step(() => onSelect(exhibition.artworks[index - 1].id))}><ArrowLeft size={15} /> Previous</button>}
+        {!fromStorage && index > 0 && <button type="button" className="as-quiet" disabled={!!busy} onClick={() => onSelect(exhibition.artworks[index - 1].id)}><ArrowLeft size={15} /> Previous</button>}
         <button className="as-primary" disabled={!!busy}>{fromStorage ? 'Return to storage' : index + 1 < exhibition.artworks.length ? 'Next artwork' : 'Prepare artworks'}<ArrowRight size={16} /></button>
       </div>
     </form>
