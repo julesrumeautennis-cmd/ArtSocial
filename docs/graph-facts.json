@@ -185,6 +185,15 @@
       "implementation": ".github/workflows/ci.yml"
     },
     {
+      "id": "product:vercel",
+      "label": "Hosted gallery on Vercel",
+      "file_type": "concept",
+      "source_file": "docs/architecture.md",
+      "source_location": "Storage and publication",
+      "summary": "The hosted API shares publication validation with SQLite and retains production exhibitions, original artwork and unique visits in private Vercel Blob storage across releases.",
+      "implementation": "server/cloud-store.ts"
+    },
+    {
       "id": "product:delivery",
       "label": "Container delivery",
       "file_type": "concept",
@@ -195,6 +204,13 @@
     }
   ],
   "edges": [
+    {
+      "source": "product:vercel",
+      "target": "product:publication",
+      "relation": "persists",
+      "confidence": "EXTRACTED",
+      "source_file": "api/gallery.ts"
+    },
     {
       "source": "product:editor",
       "target": "product:labels",

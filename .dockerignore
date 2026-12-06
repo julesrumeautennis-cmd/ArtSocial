@@ -3,6 +3,7 @@
 node_modules
 dist
 .art-social
+.vercel
 .env*
 graphify-out
 test-results

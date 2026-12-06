@@ -2,6 +2,8 @@
 
 A web gallery for students to hang and share work at its physical scale. The English-language prototype includes an artist studio, a white artwork reserve, a single navigable exhibition room, public exhibition links and a discovery dashboard. The public visit works on desktop and touch devices. Creating and installing a show takes place on a computer.
 
+Open [ArtSocial](https://artsocial-mu.vercel.app/) or [visit The Shape of Light](https://artsocial-mu.vercel.app/visit/the-shape-of-light).
+
 ![The visitor’s view across the parquet towards Monet’s paintings, the roof lantern and the next gallery](docs/preview.webp)
 
 ## Run locally
@@ -21,6 +23,10 @@ npm start
 ```
 
 The production server defaults to port 4173. Its SQLite store under `.art-social/` contains media, published manifests and visitor counts. Drafts, portfolio settings and edit rights live in the originating browser. Republishing updates the show at the same visitor link. The public catalogue carries installed works.
+
+## Vercel
+
+The hosted site serves Vite assets and a Node function from one origin. Connect a private Vercel Blob store to the project for Production and Preview. Deploy the reviewed revision with the Vercel CLI. The linked store retains original files, published exhibitions and visit counts across production releases. Preview deployments use a separate storage prefix. Local drafts and editing keys belong to the browser and origin where the artist created them.
 
 ## Fidelity
 
