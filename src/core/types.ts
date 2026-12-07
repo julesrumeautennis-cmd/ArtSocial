@@ -5,6 +5,8 @@ export type Wall = 'north' | 'east' | 'south' | 'west'
 export type Surface = Wall | 'floor'
 export type RoomVersion = 'dulwich' | 'light-hall' | 'salon'
 
+export type MuseumId = 'les-nympheas'
+
 export interface Artwork {
   id: string
   title: string
@@ -35,6 +37,7 @@ export interface Placement {
 }
 
 export interface Exhibition {
+  museumId?: MuseumId
   artistId?: string
   id: string
   roomVersion?: RoomVersion

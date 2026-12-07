@@ -1,6 +1,8 @@
 import type { Artwork, Exhibition, Placement, RoomVersion, Wall } from './types.ts'
 import { DEFAULT_LABEL_SIZE, suggestLabelPosition } from './layout.ts'
 
+import { museumTemplates } from './museums.ts'
+
 const museum = 'Art Institute of Chicago'
 
 function study(id: number, title: string, credit: string, width: number, height: number, texture = 'Oil on canvas'): Artwork {
@@ -42,4 +44,9 @@ export const catalogue: Exhibition[] = [
     study(20534, 'Roses in a Bowl', 'Henri Fantin-Latour, 1881', 31.4, 26.2),
     { ...study(6727, 'Portrait of Balzac', 'Auguste Rodin, modeled 1893 and cast 1926–33. Volume estimated from the museum photograph', 73.7, 127.6, 'Bronze'), medium: 'sculpture', depth: 59.7, mount: 'floor' },
   ]),
+  ...museumTemplates.map((museum): Exhibition => ({
+    id: museum.id, museumId: museum.id, title: museum.title, artist: museum.artist,
+    description: museum.description, cover: museum.cover, artworks: museum.artworks,
+    placements: [], status: 'published', views: 0, updatedAt: '2026-12-06T00:00:00Z',
+  })),
 ]

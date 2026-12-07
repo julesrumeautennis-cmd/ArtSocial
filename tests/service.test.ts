@@ -11,6 +11,21 @@ import { startServer } from '../server/index.ts'
 import { catalogue } from '../src/core/catalogue.ts'
 import { provisionTestAccount, testAccountConfig } from './accounts.ts'
 import { extension } from '../server/media.ts'
+import { exhibitionRecord } from '../server/contract.ts'
+import { museumTemplates } from '../src/core/museums.ts'
+
+test('museum publication only exposes the chosen collection and its canonical cover', () => {
+  const museum = museumTemplates[0]
+  const draft = { id: 'museum-introduction', museumId: museum.id, artist: 'Curator', title: 'In the oval rooms',
+    cover: '/unlisted/cover', artworks: [{ image: '/private/work', notes: 'working note' }], placements: [] }
+  const publish = (data: unknown) => exhibitionRecord(data, draft.id, () => false)
+  const published = publish(draft)
+  assert.equal(published.cover, museum.cover)
+  assert.deepEqual(published.artworks, museum.artworks)
+  assert.equal(published.roomVersion, undefined)
+  assert.throws(() => publish({ ...draft, museumId: 'unlisted' }), /existing museum/)
+  assert.throws(() => publish({ ...draft, placements: [{ artworkId: 'added' }] }), /fixed installation/)
+})
 
 test('publishing persists, separates withheld work and grants editing to the authenticated artist', async () => {
   const config = testAccountConfig()

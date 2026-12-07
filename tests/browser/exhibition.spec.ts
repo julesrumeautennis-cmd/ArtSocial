@@ -140,12 +140,6 @@ test('an artist uploads original files, installs them to scale, publishes, and a
 })
 
 test('browse and search published exhibitions, then save a portfolio', async ({ page }) => {
-  await page.route('**/api/exhibitions', async route => {
-    const response = await route.fetch()
-    const exhibitions = await response.json()
-    const monet = exhibitions.find((show: {id: string}) => show.id === 'the-shape-of-light')
-    await route.fulfill({ json: [...exhibitions, { ...monet, id: 'second-monet', title: 'Another season' }] })
-  })
   await signInArtist(page)
   await page.goto('/explore')
   await page.getByRole('searchbox').fill('Monet')

@@ -1,6 +1,7 @@
 import type { Artwork, Exhibition, Placement, Profile } from '../src/core/types.ts'
 import { validatePlacement } from '../src/core/layout.ts'
 import { isRoomVersion } from '../src/core/rooms.ts'
+import { getMuseumTemplate } from '../src/core/museums.ts'
 
 export class RequestError extends Error {
   status: number
@@ -77,6 +78,15 @@ function publicProfile(value: unknown, exists: (uri: string) => boolean): Profil
 export function exhibitionRecord(value: unknown, id: string, exists: (uri: string) => boolean): Exhibition {
   const r = object(value)
   if (r.id !== id) return invalid('The exhibition identifier has changed.')
+  const details = { id: key(id), title: field(r.title, 180, 'exhibition title', true), artist: field(r.artist, 140, 'artist name', true),
+    description: field(r.description || '', 6000, 'exhibition description'), artistProfile: publicProfile(r.artistProfile, exists),
+    status: 'published' as const, views: 0, updatedAt: new Date().toISOString() }
+  if (r.museumId !== undefined) {
+    const museum = getMuseumTemplate(r.museumId)
+    if (!museum) return invalid('Choose an existing museum.')
+    if (r.roomVersion !== undefined || !Array.isArray(r.placements) || r.placements.length) return invalid('The museum has a fixed installation.')
+    return { ...details, museumId: museum.id, cover: museum.cover, artworks: museum.artworks, placements: [] }
+  }
   if (r.roomVersion !== undefined && !isRoomVersion(r.roomVersion)) return invalid('Unknown exhibition room.')
   if (!Array.isArray(r.artworks) || !r.artworks.length || r.artworks.length > 100) return invalid('Include between 1 and 100 artworks.')
   if (!Array.isArray(r.placements) || r.placements.length > 250) return invalid('Check the gallery installation.')
@@ -91,7 +101,5 @@ export function exhibitionRecord(value: unknown, id: string, exists: (uri: strin
   const installed = artworks.filter(a => placements.some(p => p.artworkId === a.id))
   const cover = typeof r.cover === 'string' && installed.some(a => a.image === r.cover) ? r.cover :
     installed[0].image
-  return { id: key(id), roomVersion: r.roomVersion, title: field(r.title, 180, 'exhibition title', true), artist: field(r.artist, 140, 'artist name', true),
-    description: field(r.description || '', 6000, 'exhibition description'), cover, artworks: installed, placements, artistProfile: publicProfile(r.artistProfile, exists),
-    status: 'published', views: 0, updatedAt: new Date().toISOString() }
+  return { ...details, roomVersion: r.roomVersion, cover, artworks: installed, placements }
 }

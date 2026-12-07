@@ -34,6 +34,10 @@ Wall text is mounted on a translucent museum label. A new label starts at 30 × 
 
 Photographs retain their original files in measured frames. Paintings retain the colour image on a physical support and use a technique-dependent finish. Previously created sculpture records can display their stored GLB or approximate photo-derived geometry. New imports currently support paintings and photographs.
 
+## Existing museum visits
+
+The museum registry in `src/core/museums.ts` connects a curated exhibition to its hosted tour, cover, artist credits and works. Les Nymphéas opens Jules’s reconstruction of the two oval rooms at the Musée de l’Orangerie. Members can publish their own introduction to the visit. Each publication has its own address and visitor count. The museum supplies the works and their arrangement.
+
 ## Storage and publication
 
 Studio, reserve, profile and messages require a Supabase Auth account. Public discovery and exhibition visits are available to guests. Artists sign up with a username and password through the registration Edge Function. A database trigger consumes a short-lived, service-issued alias reservation for every new Auth identity. Public email and contact links are optional portfolio fields. Messages between two participants and private draft working copies use row-level security. Members can discover and follow other artists through Messages. Profile shows followers, aggregate exhibition views and the artist’s rank among accounts with published shows. Equal view totals share a rank.

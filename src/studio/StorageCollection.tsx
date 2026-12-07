@@ -24,7 +24,7 @@ type Props = {
 }
 
 export default function StorageCollection({ exhibitions, onSave, canEdit, onBusy, actions, onCreate }: Props) {
-  const shows = useMemo(() => exhibitions.filter(show => show.artworks.length)
+  const shows = useMemo(() => exhibitions.filter(show => !show.museumId && show.artworks.length)
     .sort((a, b) => a.title.localeCompare(b.title) || a.id.localeCompare(b.id)), [exhibitions])
   const entries = useMemo(() => shows.flatMap(exhibition => exhibition.artworks.map(artwork =>
     ({ key: JSON.stringify([exhibition.id, artwork.id]), exhibition, artwork }))), [shows])
