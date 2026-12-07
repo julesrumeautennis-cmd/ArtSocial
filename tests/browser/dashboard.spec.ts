@@ -2,6 +2,29 @@ import { test, expect } from '@playwright/test'
 import { catalogue } from '../../src/core/catalogue'
 import { signInArtist } from './account'
 
+for (const viewport of [{ width: 1280, height: 720 }, { width: 390, height: 750 }]) {
+  test.describe(`dashboard navigation at ${viewport.width}px`, () => {
+    test.use({ viewport, isMobile: viewport.width < 500, hasTouch: viewport.width < 500 })
+    test('navigation stays accessible at the bottom of Home and Explore', async ({ page }) => {
+      const shows = Array.from({ length: 12 }, (_, i) => ({ ...catalogue[0], id: 'study-' + i, title: 'Study ' + i }))
+      await page.route('**/api/exhibitions', route => route.fulfill({ json: shows }))
+      for (const path of ['/', '/explore?q=Study']) {
+        await page.goto(path)
+        await expect(page.getByRole('heading', { name: 'Study 11', exact: false })).toBeVisible()
+        await page.mouse.wheel(0, 100000)
+        await expect.poll(() => page.evaluate(() => scrollY > 100 && innerHeight + scrollY >= document.documentElement.scrollHeight - 1)).toBe(true)
+        const nav = page.getByRole('navigation', { name: 'Main navigation' })
+        await expect(nav).toBeInViewport({ ratio: 1 })
+        const destination = nav.getByRole('button', { name: path === '/' ? 'Explore' : 'Home' })
+        await destination.click({ trial: true })
+        await destination.focus()
+        await page.keyboard.press('Enter')
+        await expect(destination).toHaveAttribute('aria-current', 'page')
+      }
+    })
+  })
+}
+
 test('exit and browser Back return to the exact search, card and scroll position', async ({ page }) => {
   const monet = catalogue[0]
   const above = Array.from({ length: 15 }, (_, i) => ({ ...monet, id: 'demo-' + i, title: 'Light study ' + i, updatedAt: '2027-01-01T00:00:00Z' }))
@@ -40,6 +63,9 @@ test('Home resumes a private draft and the portfolio shows the published artwork
   const published = catalogue[0]
   const id = await signInArtist(page)
   await page.goto('/profile')
+  await expect(page.getByRole('heading', { name: 'Manage your exhibitions' })).toBeVisible()
+  await expect(page.getByRole('heading', { name: 'No exhibitions yet.' })).toBeVisible()
+  await expect(page.getByText('Change password', { exact: true })).toHaveCount(0)
   await expect(page.getByRole('heading', { name: 'No published artworks yet.' })).toBeVisible()
   await expect(page.getByText('Unranked', { exact: true })).toBeVisible()
   await page.getByRole('button', { name: 'Edit profile' }).click()
@@ -66,7 +92,8 @@ test('Home resumes a private draft and the portfolio shows the published artwork
   await page.getByRole('button', { name: 'Exit studio' }).click()
   await expect(resume).toBeFocused()
   await page.getByRole('navigation', { name: 'Main navigation' }).getByText('Profile', { exact: true }).click()
-  await expect(page.getByRole('heading', { name: 'Published artworks' })).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Edit Winter in progress' })).toBeVisible()
+  await expect(page.locator('main h2')).toHaveText(['Manage your exhibitions', 'Published artworks'])
   await expect(page.getByRole('button', { name: 'Your Storage' })).toBeVisible()
   await expect(page.getByRole('button', { name: /Publish an exhibition/ })).toBeVisible()
   await expect(page.getByText('Followers', { exact: true })).toBeVisible()

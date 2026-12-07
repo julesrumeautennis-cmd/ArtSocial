@@ -1,6 +1,6 @@
-.social-panel,.social-people,.social-password{color:#24231e;font-family:'DM Sans',Arial,sans-serif}
+.social-panel,.social-people{color:#24231e;font-family:'DM Sans',Arial,sans-serif}
 .social-panel{background:#faf9f6;border:1px solid #dedcd4;border-radius:12px;padding:clamp(20px,4vw,44px)}
-.social-panel button,.social-people button,.social-password button{background:#fff;color:inherit;border:1px solid #cfcdc3;border-radius:6px;padding:.65rem .9rem;font:inherit;cursor:pointer}
+.social-panel button,.social-people button{background:#fff;color:inherit;border:1px solid #cfcdc3;border-radius:6px;padding:.65rem .9rem;font:inherit;cursor:pointer}
 .social-panel button:disabled,.social-people button:disabled{opacity:.55;cursor:default}
 .social-panel .social-primary{background:#282921;color:white;border-color:#282921;display:inline-flex;align-items:center;justify-content:center;gap:.7rem}
 .social-auth{max-width:450px;margin:clamp(24px,7vh,96px) auto}
@@ -8,9 +8,9 @@
 .social-auth h1{font-size:clamp(40px,5vw,60px);line-height:1.03}
 .social-auth-heading p,.social-messages>p,.social-people>p{color:#615e53}
 .social-kicker{font-weight:600;letter-spacing:.04em}
-.social-auth form,.social-password form,.social-compose{display:grid;gap:14px}
-.social-auth label,.social-compose label,.social-password label{display:grid;gap:5px;font-size:.89rem;font-weight:600}
-.social-panel input,.social-panel textarea,.social-people input,.social-password input{font:inherit;box-sizing:border-box;background:white;color:#282820;border:1px solid #cac7bc;border-radius:5px;padding:10px 12px;min-width:0;width:100%}
+.social-auth form,.social-compose{display:grid;gap:14px}
+.social-auth label,.social-compose label{display:grid;gap:5px;font-size:.89rem;font-weight:600}
+.social-panel input,.social-panel textarea,.social-people input{font:inherit;box-sizing:border-box;background:white;color:#282820;border:1px solid #cac7bc;border-radius:5px;padding:10px 12px;min-width:0;width:100%}
 .social-auth small{font-size:.78rem;color:#5f5d55;margin-top:-8px}
 .social-auth .social-text{background:none;border:none;text-decoration:underline;text-underline-offset:3px;margin-top:10px}
 .social-heading{display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:22px}
@@ -30,5 +30,4 @@
 .social-thread .outgoing p{background:#e2e8d8}
 .social-thread time{font-size:11px;color:#6a675d}
 .social-compose textarea{resize:vertical}.social-compose button{justify-self:end}
-.social-password{margin:12px 0}.social-password summary{cursor:pointer}.social-password form{max-width:360px;margin:10px 0}
 @media(max-width:440px){.social-person{gap:5px}.social-person button{padding:.65rem .5rem}.social-auth{margin:20px auto}.social-panel{padding:18px}}

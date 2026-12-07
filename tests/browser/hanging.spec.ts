@@ -28,6 +28,34 @@ async function openStudy(page: Page, stage: 'editor' | 'storage' | 'review', art
   return owner
 }
 
+test('the library reveals help and dimensions on demand', async ({ page }) => {
+  await withoutWebGL(page)
+  const art = catalogue[0].artworks.slice(0, 2).map((work, i) => ({ ...work, width: 70 + i, height: 50 }))
+  await openStudy(page, 'editor', art, [])
+  const library = page.getByRole('region', { name: 'Library', exact: true })
+  const help = library.getByRole('button', { name: 'Library help' })
+  const tip = library.getByText('Drag a work onto the surface.', { exact: false })
+  await expect(tip).toBeHidden()
+  await expect(library.getByText(/×/)).toHaveCount(0)
+  await help.hover()
+  await expect(tip).toBeVisible()
+  await page.mouse.move(0, 0)
+  await expect(tip).toBeHidden()
+  await help.focus()
+  await expect(tip).toBeVisible()
+  await help.press('Escape')
+  await expect(tip).toBeHidden()
+  await help.click()
+  await expect(tip).toBeVisible()
+  await library.getByRole('heading', { name: 'Library' }).click()
+  await expect(tip).toBeHidden()
+  await library.getByRole('button', { name: art[0].title }).click()
+  await expect(library.getByText('70 × 50 cm')).toBeVisible()
+  await library.getByRole('button', { name: art[1].title }).press('Enter')
+  await expect(library.getByText('71 × 50 cm')).toBeVisible()
+  await expect(library.getByText('70 × 50 cm')).toHaveCount(0)
+})
+
 test('older drafts retain entered measurements and unfinished images receive a proportional proposal', async ({ page }) => {
   const [first, second] = catalogue[0].artworks
   await openStudy(page, 'review', [{ ...first, width: 100, height: 70 }, { ...second, width: 0, height: 0 }], [], true)

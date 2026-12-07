@@ -13,7 +13,7 @@ export function envelope(work: Artwork) {
   const aspect = work.imageAspect || (work.width > 0 && work.height > 0 ? work.width / work.height : 1)
   const w = work.width > 0 ? work.width : work.height > 0 ? work.height * aspect : 70 * Math.min(1, aspect)
   const h = work.height > 0 ? work.height : w / aspect
-  // Keep small works legible on the rail while preserving each measured aspect.
+  // Keep small works legible in the collection while preserving each measured aspect.
   const long = Math.max(w, h)
   const scale = THREE.MathUtils.clamp(Math.sqrt(long / 75), .62, 1.48) / long
   const sculpture = work.medium === 'sculpture'
@@ -49,53 +49,24 @@ function shadowTexture() {
   return texture
 }
 
-// Soft, oblique daylight falls across the plaster. UVs stay fixed to the architecture.
-function plasterSurface(wall: boolean) {
-  const material = new THREE.ShaderMaterial({
-    uniforms: {
-      base: { value: new THREE.Color(wall ? 0xf2f0ea : 0xe9e8e3) },
-      light: { value: new THREE.Color(wall ? 0xfffefa : 0xfbfaf7) },
-    },
-    vertexShader: `varying vec2 surfaceUv;
-      void main() {
-        surfaceUv = uv;
-        gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
-      }`,
-    fragmentShader: `uniform vec3 base;
-      uniform vec3 light;
-      varying vec2 surfaceUv;
-      void main() {
-        vec2 uv = surfaceUv;
-        float sky = smoothstep(0.06, 0.90, uv.x);
-        float strip = uv.x + uv.y * ${wall ? '.10' : '.29'};
-        float sun = smoothstep(0.36, 0.40, strip) * (1.0 - smoothstep(0.69, 0.75, strip));
-        float mullion = smoothstep(0.006, 0.020, abs(strip - 0.538));
-        float illumination = 0.16 + 0.38 * sky + 0.43 * sun * mullion;
-        gl_FragColor = vec4(mix(base, light, illumination), 1.0);
-        #include <colorspace_fragment>
-      }`,
-  })
-  return material
+export function collectionSize(width: number, viewportHeight: number, count: number, widest: number, tallest: number) {
+  const columns = Math.min(count, width < 340 ? 1 : width < 680 ? 2 : width < 1500 ? 3 : 4)
+  const margin = Math.min(72, width * .045)
+  const cellWidth = Math.min(600, (width - margin * 2) / columns)
+  const rowHeight = Math.max(188, Math.min(340, (viewportHeight - 215) / 2, cellWidth * 1.16))
+  const unit = Math.min((rowHeight - 75) / tallest, cellWidth * .81 / widest)
+  const height = Math.ceil(count / columns) * rowHeight
+  return { width, height, columns, cellWidth, rowHeight, unit, firstX: (width - (columns - 1) * cellWidth) / 2,
+    baseline: rowHeight - 52, canvasHeight: Math.min(height, viewportHeight) }
 }
 
-export function railSize(width: number, height: number, count: number, turningSpan: number) {
-  // A short desktop collection can share the room without shrinking the works into thumbnails.
-  const fits = count === 1 || (width >= 900 && width / count >= 270)
-  const step = fits ? Math.min(620, width / count) : Math.min(620, width * (width < 680 ? .79 : .42))
-  const lead = fits ? (width - (count - 1) * step) / 2 : Math.max(step * .54, width * .36)
-  const unit = Math.min(step * .62, height * .40, step * .90 / turningSpan)
-  return { width, height, step, lead, unit, baseline: height * .56 + unit * .34,
-    span: fits ? width : Math.max(width, lead * 2 + (count - 1) * step) }
-}
-
-type RailSize = ReturnType<typeof railSize>
+type CollectionSize = ReturnType<typeof collectionSize>
 export const restingYaw = -.63
 
 export function storageScene(canvas: HTMLCanvasElement, works: Artwork[]) {
-  const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: false, powerPreference: 'low-power' })
+  const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true, powerPreference: 'low-power' })
   renderer.setPixelRatio(Math.min(devicePixelRatio || 1, 1.75))
   const scene = new THREE.Scene()
-  scene.background = new THREE.Color(0xfbfaf7)
   const camera = new THREE.OrthographicCamera(-1, 1, 1, -1, .01, 4000)
   let alive = true
   let frame = 0
@@ -112,28 +83,6 @@ export function storageScene(canvas: HTMLCanvasElement, works: Artwork[]) {
   const plane = new THREE.PlaneGeometry(1, 1)
   const plaster = new THREE.MeshStandardMaterial({ color: 0xdbd9d1, roughness: 1 })
   const shadow = new THREE.MeshBasicMaterial({ map: shadowTexture(), transparent: true, opacity: .45, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -1 })
-  const floor = new THREE.Mesh(plane, plasterSurface(false))
-  floor.rotation.x = -Math.PI / 2
-
-  // A continuous plaster wall and floor share a soft band of indirect shadow at their joint.
-  const backWall = new THREE.Mesh(plane, plasterSurface(true))
-  const wash = document.createElement('canvas')
-  wash.width = 2; wash.height = 128
-  const ctx = wash.getContext('2d')!
-  const gradient = ctx.createLinearGradient(0, 0, 0, 128)
-  gradient.addColorStop(0, 'rgba(120,114,98,.18)')
-  gradient.addColorStop(.25, 'rgba(160,155,143,.095)')
-  gradient.addColorStop(1, 'rgba(160,155,143,0)')
-  ctx.fillStyle = gradient; ctx.fillRect(0, 0, 2, 128)
-  const washMap = new THREE.CanvasTexture(wash)
-  washMap.colorSpace = THREE.SRGBColorSpace
-  const band = new THREE.Mesh(plane, new THREE.MeshBasicMaterial({ map: washMap, transparent: true, depthWrite: false }))
-  band.rotation.x = -Math.PI / 2
-  const shell = new THREE.Group()
-  shell.add(floor, band, backWall)
-  shell.rotation.y = -.065
-  scene.add(shell)
-
   function loadPiece(index: number) {
     const work = works[index]
     const { w, h, d, bottom } = envelope(work)
@@ -179,64 +128,63 @@ export function storageScene(canvas: HTMLCanvasElement, works: Artwork[]) {
       // Three coalesces requests for identical originals across works. The liveness check
       // discards this instance when a shared request finishes.
       scene.remove(group)
-      // The floor, plinths and shadows share materials. Only the loaded work owns its geometry here.
+      // Plinths and shadows share geometry and materials. Each work owns its model.
       disposeObject(model)
     } }
   }
 
   const pieces = new Map<number, ReturnType<typeof loadPiece>>()
-  let layout: RailSize
-  function scroll(left: number) {
-    if (!layout || !layout.unit) return
-    const { width, height, lead, step, unit, baseline } = layout
-    const x = (left + width / 2) / unit
-    const y = (baseline - height / 2) / (unit * run)
-    camera.position.set(x, y + 15 * rise, 15 * run)
-    camera.lookAt(x, y, 0)
-    shell.position.x = x
-    // Keep only the visible stretch and one neighbouring work at either end resident.
-    const first = Math.max(0, Math.floor((left - lead) / step) - 1)
-    const last = Math.min(works.length - 1, Math.ceil((left + width - lead) / step) + 1)
+  let layout: CollectionSize
+  // Store the pose independently of GPU residency so a turned work survives scrolling.
+  const poses = new Map<number, { yaw: number; pitch: number }>()
+  function scroll(offset: number) {
+    if (!layout?.unit) return
+    const { columns, firstX, cellWidth, rowHeight, baseline, unit, width, canvasHeight } = layout
+    const first = Math.max(0, (Math.floor(offset / rowHeight) - 1) * columns)
+    const end = Math.min(works.length, (Math.ceil((offset + canvasHeight) / rowHeight) + 1) * columns)
     for (const [index, piece] of pieces) {
-      if (index < first || index > last) { piece.release(); pieces.delete(index) }
+      if (index < first || index >= end) { piece.release(); pieces.delete(index) }
     }
-    for (let index = first; index <= last; index++) {
-      if (!pieces.has(index)) pieces.set(index, loadPiece(index))
-      pieces.get(index)!.group.position.x = (lead + index * step) / unit
+    for (let index = first; index < end; index++) {
+      let piece = pieces.get(index)
+      if (!piece) {
+        piece = loadPiece(index)
+        pieces.set(index, piece)
+        const pose = poses.get(index)
+        if (pose) piece.rotate(pose.yaw, pose.pitch)
+      }
+      // Offset each origin along the camera's vertical axis, keeping all rows at the same viewing angle.
+      const y = (canvasHeight / 2 + offset - baseline - Math.floor(index / columns) * rowHeight) / unit
+      piece.group.position.set((firstX + (index % columns) * cellWidth - width / 2) / unit, y * run, -y * rise)
     }
     render()
   }
-  function resize(next: RailSize, left: number) {
+  function resize(next: CollectionSize, offset: number) {
     layout = next
-    const { width, height, unit } = next
+    const { width, canvasHeight, unit } = next
     if (!unit) return
-    const viewW = width / unit, viewH = height / unit
-    camera.left = -viewW / 2; camera.right = viewW / 2
-    camera.top = viewH / 2; camera.bottom = -viewH / 2
-    camera.far = 80
+    camera.left = -width / (2 * unit); camera.right = -camera.left
+    camera.top = canvasHeight / (2 * unit); camera.bottom = -camera.top
+    camera.position.set(0, 15 * rise, 15 * run)
+    camera.lookAt(0, 0, 0)
     camera.updateProjectionMatrix()
-    const backZ = -(next.baseline - height * .23) / (unit * rise)
-    const floorDepth = viewH / rise * 2 + 8
-    floor.scale.set(viewW * 2 + 8, floorDepth, 1)
-    floor.position.z = backZ + floorDepth / 2
-    backWall.scale.set(viewW * 2 + 8, viewH * 2, 1)
-    backWall.position.set(0, viewH, backZ - .01)
-    const bandDepth = viewH * .13 / rise
-    band.scale.set(floor.scale.x, bandDepth, 1)
-    band.position.set(0, .0003, backZ + bandDepth / 2)
-    renderer.setSize(width, height, false)
-    scroll(left)
+    renderer.setSize(width, canvasHeight, false)
+    scroll(offset)
   }
   return {
     scroll, resize,
-    rotate(index: number, yaw: number, pitch: number) { pieces.get(index)?.rotate(yaw, pitch) },
+    rotate(index: number, yaw: number, pitch: number) {
+      if (yaw === restingYaw && pitch === 0) poses.delete(index)
+      else poses.set(index, { yaw, pitch })
+      pieces.get(index)?.rotate(yaw, pitch)
+    },
     dispose() {
       alive = false
       cancelAnimationFrame(frame)
       for (const piece of pieces.values()) piece.release()
       pieces.clear()
       disposeObject(scene)
-      unitBox.dispose(); plaster.dispose(); shadow.map?.dispose(); shadow.dispose()
+      plane.dispose(); unitBox.dispose(); plaster.dispose(); shadow.map?.dispose(); shadow.dispose()
       renderer.dispose()
       renderer.forceContextLoss()
     },

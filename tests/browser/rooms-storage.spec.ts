@@ -46,15 +46,20 @@ test('an artist can choose the gallery on the first screen of a new exhibition',
   await expect(page.getByRole('button', { name: 'Photography' })).toBeVisible()
 })
 
-test('a four-work desktop reserve fits on screen and stays interactive after losing WebGL', async ({ page }) => {
+test('a six-work desktop reserve fits on screen and stays interactive after losing WebGL', async ({ page }) => {
   const draft = reserveDraft()
-  draft.artworks = draft.artworks.slice(0, 4)
+  draft.artworks = draft.artworks.slice(0, 6)
   await saveCopies(page, [draft])
   await page.goto('/storage')
   const collection = page.getByRole('group', { name: 'Artwork collection' })
   await expect(collection).toHaveAttribute('data-collection-renderer', 'webgl')
   const works = collection.getByRole('button', { name: /^Inspect / })
-  await expect(works).toHaveCount(4)
+  await expect(works).toHaveCount(6)
+  await expect(page.getByRole('button', { name: /^Scroll (left|right)$/ })).toHaveCount(0)
+  const captions = collection.locator('.as-storage-caption')
+  for (const caption of await captions.all()) await expect(caption).toBeInViewport({ ratio: .99 })
+  const positions = await works.evaluateAll(items => items.map(item => item.getBoundingClientRect().bottom))
+  expect(Math.min(...positions.slice(3))).toBeGreaterThan(Math.max(...positions.slice(0, 3)))
   for (const work of await works.all()) await expect(work).toBeInViewport({ ratio: .99 })
 
   await collection.locator('canvas').evaluate(canvas =>
@@ -98,16 +103,22 @@ test('the studio reserve turns a work before inspection and scrolls through a lo
   const draftBytes = await page.evaluate(({id, owner}) => localStorage.getItem('artsocial.account.' + owner + '.draft.' + id), { id: draft.id, owner })
   expect(JSON.parse(draftBytes!).artworks).toEqual(draft.artworks)
 
-  // Scroll on the floor. A large collection should reveal more works without shrinking them.
+  await first.press('ArrowDown')
+  const fourth = collection.getByRole('button', { name: 'Inspect Study 4 from Reserve studies', exact: true })
+  await expect(fourth).toBeFocused()
+  // The native page scroll reveals the next rows over the same continuous background.
   const viewport = (await collection.boundingBox())!
-  await page.mouse.move(viewport.x + viewport.width / 2, viewport.y + viewport.height * .80)
+  await page.mouse.move(viewport.x + viewport.width / 2, viewport.y + 90)
   await page.mouse.wheel(0, 1750)
   await expect(first).not.toBeInViewport()
   await page.keyboard.press('End')
   const last = collection.getByRole('button', { name: 'Inspect Study 14 from Reserve studies', exact: true })
   await expect(last).toBeFocused()
   await expect(last).toBeInViewport({ ratio: .6 })
+  await waitForArtworkTexture(page, draft.artworks[13].image)
+  const lastFacing = await last.screenshot()
   await last.press('Shift+ArrowLeft')
+  await expect.poll(async () => !(await last.screenshot()).equals(lastFacing)).toBe(true)
   await expect(last).toBeFocused()
   await last.press('Enter')
   await expect(page.getByRole('heading', { name: 'Study 14' })).toBeVisible()
@@ -116,7 +127,7 @@ test('the studio reserve turns a work before inspection and scrolls through a lo
   await expect(last).toBeInViewport({ ratio: .6 })
 })
 
-test('a touch drag rotates a work, a swipe on the floor browses, and a tap opens the work', async ({ browser, baseURL }) => {
+test('a touch drag rotates a work, a vertical swipe browses, and a tap opens the work', async ({ browser, baseURL }) => {
   const context = await browser.newContext({ baseURL, viewport: { width: 414, height: 860 }, isMobile: true, hasTouch: true, reducedMotion: 'reduce' })
   try {
     const page = await context.newPage()
@@ -129,25 +140,24 @@ test('a touch drag rotates a work, a swipe on the floor browses, and a tap opens
     await waitForArtworkTexture(page, draft.artworks[0].image)
     const initial = (await first.boundingBox())!
     const cdp = await context.newCDPSession(page)
-    async function swipe(startX: number, y: number, endX: number) {
-      await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x: startX, y }] })
+    async function swipe(startX: number, startY: number, endX: number, endY = startY) {
+      await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x: startX, y: startY }] })
       for (let step = 1; step <= 8; step++) {
-        await cdp.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [{ x: startX + (endX - startX) * step / 8, y }] })
+        await cdp.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [{ x: startX + (endX - startX) * step / 8, y: startY + (endY - startY) * step / 8 }] })
       }
       await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] })
     }
     const x = initial.x + initial.width / 2, y = initial.y + initial.height / 2
     const sample = () => page.screenshot({ clip: { x: Math.round(x) - 22, y: Math.round(y) - 24, width: 44, height: 48 } })
     const inclined = await sample()
-    const scrollPosition = () => collection.locator('.as-collection-picks').evaluate(el => el.scrollLeft)
+    const scrollPosition = () => page.evaluate(() => window.scrollY)
     const atRest = await scrollPosition()
     await swipe(x, y, Math.min(x + 90, 405))
     await expect(page.getByRole('heading', { name: 'Artwork storage' })).toBeVisible()
     expect(await scrollPosition()).toBe(atRest)
     await expect.poll(async () => !(await sample()).equals(inclined)).toBe(true)
-    const stage = (await collection.boundingBox())!
-    const groundY = stage.y + stage.height * .79
-    for (let i = 0; i < 3; i++) await swipe(350, groundY, 52)
+    await swipe(205, 700, 205, 175)
+    await expect.poll(scrollPosition).toBeGreaterThan(atRest)
     await expect(first).not.toBeInViewport()
     const name = await collection.getByRole('button', { name: /^Inspect / }).evaluateAll(elements => {
       return elements.find(element => {

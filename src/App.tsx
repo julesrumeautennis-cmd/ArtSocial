@@ -4,7 +4,7 @@ import { getExhibition, getPublished, publishExhibition, registerVisit } from '.
 import { editKey, hasLegacyDrafts, listMine, newDraft, recoverLegacyDrafts } from './core/library'
 import { useWorkspace } from './core/useWorkspace'
 import { signOut, useAccount } from './social/client'
-import { AuthForm, Messages, PasswordChange } from './social/Social'
+import { AuthForm, Messages } from './social/Social'
 import type { DashboardProps, Exhibition } from './core/types'
 
 const Studio = lazy(() => import('./studio/Studio'))
@@ -170,10 +170,7 @@ function AccountApp({ owner }: { owner?: string }) {
     content = !loaded && !mine.length ? <Message title="Opening ArtSocial…" /> :
       <Dashboard page={page} artistId={owner} profileStats={owner ? { followers, views, rank } : undefined}
         messages={owner && section === 'messages' && <Messages userId={owner} />}
-        accountSettings={<>
-        {owner && page === 'profile' && <PasswordChange />}
-        {workspaceReady && legacy && page === 'profile' && <aside className="app-recovery"><h2>Earlier drafts on this device</h2><p>If you made the drafts saved here before accounts were introduced, you can move them into your private account.</p><button onClick={recover}>Recover my earlier drafts</button></aside>}
-        </>}
+        accountSettings={workspaceReady && legacy && page === 'profile' && <aside className="app-recovery"><h2>Earlier drafts on this device</h2><p>If you made the drafts saved here before accounts were introduced, you can move them into your private account.</p><button onClick={recover}>Recover my earlier drafts</button></aside>}
         onSignIn={() => navigate('/auth')} onSignOut={owner ? leaveAccount : undefined} mine={mine} published={published} profile={profile} canCreate={canCreate}
         onNavigate={page => navigate(page === 'home' ? '/' : '/' + page)}
         onCreate={createExhibition} onStorage={() => navigate('/storage')}

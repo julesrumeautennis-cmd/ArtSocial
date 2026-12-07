@@ -81,10 +81,16 @@ function ExploreCard({ show, visit, browseArtist, eager, featuredWorkId }: {
 }
 
 function Collection({ page, mine, onEdit, onVisit, canCreate }: Pick<DashboardProps, 'page' | 'mine' | 'onEdit' | 'onVisit' | 'canCreate'>) {
-  const [filter, setFilter] = useState('all')
+  const [filter, setFilter] = useState<'all' | Exhibition['status']>('all')
   const entries = mine.filter(show => filter === 'all' || show.status === filter).sort((a, b) => b.updatedAt.localeCompare(a.updatedAt))
+  const emptyMessage = { all: 'No exhibitions yet.', draft: 'No drafts yet.', published: 'No published exhibitions yet.' }
   return <section className="ad-section ad-collection">
-    <div className="ad-section-head"><h2>Your exhibitions</h2><select aria-label="Filter your exhibitions" value={filter} onChange={e => setFilter(e.target.value)}><option value="all">All statuses</option><option value="draft">Drafts</option><option value="published">Published</option></select></div>
+    <div className="ad-section-head">
+      <h2>{page === 'profile' ? 'Manage your exhibitions' : 'Your exhibitions'}</h2>
+      {mine.length > 0 && <select aria-label="Filter your exhibitions" value={filter} onChange={e => setFilter(e.target.value as typeof filter)}>
+        <option value="all">All statuses</option><option value="draft">Drafts</option><option value="published">Published</option>
+      </select>}
+    </div>
     {entries.length ? <div className="ad-list">{entries.map(show => <article className="ad-list-row" key={show.id}>
       <div className="ad-list-cover"><Cover exhibition={show}/></div>
       <div className="ad-list-info"><span className={'ad-status ' + show.status}>{show.status}</span><h3>{show.title}</h3></div>
@@ -92,8 +98,10 @@ function Collection({ page, mine, onEdit, onVisit, canCreate }: Pick<DashboardPr
         {show.status === 'published' && <button className="ad-link" data-return-key={page + '-visit-' + show.id} onClick={() => onVisit(show.id)}>Visit <ArrowUpRight size={15}/></button>}
         {canCreate ? <button className="ad-button ad-outline" data-return-key={page + '-edit-' + show.id} aria-label={'Edit ' + show.title} onClick={() => onEdit(show.id)}><Pencil size={14}/> Edit</button> : show.status === 'draft' && <small>Edit on desktop</small>}
       </div>
-    </article>)}</div> : <div className="ad-empty"><h3>No {filter === 'draft' ? 'drafts' : 'published exhibitions'} yet.</h3><button className="ad-link" onClick={() => setFilter('all')}>Show all exhibitions <ArrowRight size={15}/></button></div>}
-
+    </article>)}</div> : <div className="ad-empty">
+      <h3>{emptyMessage[filter]}</h3>
+      {filter !== 'all' && <button className="ad-link" onClick={() => setFilter('all')}>Show all exhibitions <ArrowRight size={15}/></button>}
+    </div>}
   </section>
 }
 
@@ -310,7 +318,6 @@ function Portfolio(props: DashboardProps) {
     if (!editing && wasEditing.current) editButton.current?.focus()
     wasEditing.current = editing
   }, [editing])
-  const [manageOpen, setManageOpen] = useState(() => /^profile-(visit|edit)-/.test(history.state?.dashboardView?.focus || ''))
   const { profile, profileStats, onSignIn, onSignOut, artistId } = props
   const works = props.mine.flatMap(show => show.artworks)
   const draft = props.mine.filter(item => item.status === 'draft').sort((a, b) => b.updatedAt.localeCompare(a.updatedAt))[0]
@@ -362,7 +369,7 @@ function Portfolio(props: DashboardProps) {
         <span><strong>Publish an exhibition</strong><small>Open the studio on desktop</small></span>
       </div>}
     </div>
-    {props.mine.length > 0 && <details className="ad-manage" open={manageOpen} onToggle={e => setManageOpen(e.currentTarget.open)}><summary>Manage your exhibitions</summary><Collection {...props}/></details>}
+    <Collection {...props}/>
     {props.accountSettings}
     <PublishedArtworks exhibitions={exhibitions} visit={props.onVisit}/>
   </>
