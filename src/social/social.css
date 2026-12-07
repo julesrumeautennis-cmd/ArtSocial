@@ -1,0 +1,34 @@
+.social-panel,.social-people,.social-password{color:#24231e;font-family:'DM Sans',Arial,sans-serif}
+.social-panel{background:#faf9f6;border:1px solid #dedcd4;border-radius:12px;padding:clamp(20px,4vw,44px)}
+.social-panel button,.social-people button,.social-password button{background:#fff;color:inherit;border:1px solid #cfcdc3;border-radius:6px;padding:.65rem .9rem;font:inherit;cursor:pointer}
+.social-panel button:disabled,.social-people button:disabled{opacity:.55;cursor:default}
+.social-panel .social-primary{background:#282921;color:white;border-color:#282921;display:inline-flex;align-items:center;justify-content:center;gap:.7rem}
+.social-auth{max-width:450px;margin:clamp(24px,7vh,96px) auto}
+.social-auth h1,.social-heading h2{font-family:'Instrument Serif',Georgia,serif;font-weight:400;margin:0}
+.social-auth h1{font-size:clamp(40px,5vw,60px);line-height:1.03}
+.social-auth-heading p,.social-messages>p,.social-people>p{color:#615e53}
+.social-kicker{font-weight:600;letter-spacing:.04em}
+.social-auth form,.social-password form,.social-compose{display:grid;gap:14px}
+.social-auth label,.social-compose label,.social-password label{display:grid;gap:5px;font-size:.89rem;font-weight:600}
+.social-panel input,.social-panel textarea,.social-people input,.social-password input{font:inherit;box-sizing:border-box;background:white;color:#282820;border:1px solid #cac7bc;border-radius:5px;padding:10px 12px;min-width:0;width:100%}
+.social-auth small{font-size:.78rem;color:#5f5d55;margin-top:-8px}
+.social-auth .social-text{background:none;border:none;text-decoration:underline;text-underline-offset:3px;margin-top:10px}
+.social-heading{display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:22px}
+.social-heading h2{font-size:clamp(28px,4vw,42px);flex:1;overflow-wrap:anywhere}
+.social-portrait{width:38px;height:38px;flex:none;display:grid;place-items:center;border-radius:50%;overflow:hidden;background:#e9e5dc;font-family:'Instrument Serif',Georgia,serif;font-size:23px}
+.social-portrait img{width:100%;height:100%;object-fit:cover}
+.social-search{display:flex;align-items:center;gap:8px}
+.social-person,.social-preview{display:flex;align-items:center;gap:10px;margin-top:12px}
+.social-person strong,.social-preview>span:nth-child(2){min-width:0;flex:1;overflow-wrap:anywhere}
+.social-messages{margin:0 auto;max-width:850px;width:100%;box-sizing:border-box}
+.social-messages .social-preview{width:100%;text-align:left;background:transparent;border-width:0 0 1px;border-radius:0;padding:12px 0}
+.social-preview span span{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:#6c685d}
+.social-thread{display:flex;flex-direction:column;gap:12px;margin:12px 0;max-height:55vh;overflow:auto}
+.social-thread>div{max-width:85%;align-self:flex-start}
+.social-thread>div.outgoing{align-self:flex-end}
+.social-thread p{margin:0;background:#e8e6dd;border-radius:10px;padding:10px 14px;white-space:pre-wrap;overflow-wrap:anywhere}
+.social-thread .outgoing p{background:#e2e8d8}
+.social-thread time{font-size:11px;color:#6a675d}
+.social-compose textarea{resize:vertical}.social-compose button{justify-self:end}
+.social-password{margin:12px 0}.social-password summary{cursor:pointer}.social-password form{max-width:360px;margin:10px 0}
+@media(max-width:440px){.social-person{gap:5px}.social-person button{padding:.65rem .5rem}.social-auth{margin:20px auto}.social-panel{padding:18px}}

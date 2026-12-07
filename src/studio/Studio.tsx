@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { ArrowLeft, ArrowRight, Box, Camera, Check, ChevronDown, Circle, Eye, Image as ImageIcon, Plus, X } from 'lucide-react'
+import { ArrowLeft, ArrowRight, Camera, Check, ChevronDown, Circle, Eye, Image as ImageIcon, Plus, X } from 'lucide-react'
 import Gallery from '../gallery/Gallery'
 import { validatePlacement } from '../core/layout'
 import { ROOM_OPTIONS } from '../core/rooms'
@@ -11,7 +11,7 @@ import { ImportWorks, PrepareWorks } from './ImportWorks'
 import { mediaNames, mediaTypes, messageFrom, requireMeasurements, restore, sessionKey, surfaceName, type SaveChanges, type Stage, type Workspace } from './shared'
 import './studio.css'
 
-const icons = { painting: ImageIcon, photograph: Camera, sculpture: Box }
+const icons = { painting: ImageIcon, photograph: Camera }
 const studioSteps = ['Import', 'Review', 'Storage', 'Arrange', 'Publish']
 const stepForStage: Partial<Record<Stage, number>> = { materials: 0, import: 0, review: 1, prepare: 1, storage: 2, overview: 3, editor: 3, preview: 3, details: 4 }
 
@@ -36,8 +36,8 @@ function WorkspaceView({ exhibition, onSave, onPublish, onExit }: StudioProps) {
   const installedCount = exhibition.placements.filter(p => p.artworkId).length
   const art = exhibition.artworks.find(a => a.id === artworkId) || exhibition.artworks[0]
   useEffect(() => {
-    try { localStorage.setItem(sessionKey(exhibition.id), JSON.stringify(workspace)) } catch { /* The exhibition itself is saved by the parent. */ }
-  }, [workspace, exhibition.id])
+    try { localStorage.setItem(sessionKey(exhibition), JSON.stringify(workspace)) } catch { /* The exhibition itself is saved by the parent. */ }
+  }, [workspace, exhibition.artistId, exhibition.id])
   const save: SaveChanges = change => {
     const next = { ...change(current.current), updatedAt: new Date().toISOString() }
     current.current = next

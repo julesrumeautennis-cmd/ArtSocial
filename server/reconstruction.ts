@@ -13,11 +13,12 @@ export function localReconstruction(req: IncomingMessage) {
   const loopback = ['127.0.0.1', '::1', '::ffff:127.0.0.1'].includes(req.socket.remoteAddress || '')
   return Boolean(process.env.MESHY_API_KEY && loopback && /^(localhost|127\.0\.0\.1|\[::1\])(:\d+)?$/.test(req.headers.host || ''))
 }
-type Job = { id: string; provider: string | null; state: string; model: string | null; error: string | null; started: number }
+type Job = { id: string; provider: string | null; state: string; model: string | null; error: string | null; started: number; owner: string | null }
 interface Task { id?: string; status?: string; progress?: number; output?: { model_urls?: { glb?: string } } }
 
-export function reconstructionService(db: DatabaseSync, saveMedia: (bytes: Buffer) => string, send: typeof fetch = fetch) {
+export function reconstructionService(db: DatabaseSync, saveMedia: (bytes: Buffer, owner: string) => string, send: typeof fetch = fetch) {
   db.exec('CREATE TABLE IF NOT EXISTS reconstruction (id TEXT PRIMARY KEY, provider TEXT, state TEXT NOT NULL, model TEXT, error TEXT, started INTEGER NOT NULL)')
+  if (!db.prepare('PRAGMA table_info(reconstruction)').all().some(c => c.name === 'owner')) db.exec('ALTER TABLE reconstruction ADD COLUMN owner TEXT')
   const row = (id: string) => db.prepare('SELECT * FROM reconstruction WHERE id=?').get(id) as Job | undefined
   const outcome = (job: Job) => ({ id: job.id, state: job.state, model: job.model, error: job.error })
   async function provider(route: string, data?: object): Promise<Task> {
@@ -28,12 +29,12 @@ export function reconstructionService(db: DatabaseSync, saveMedia: (bytes: Buffe
     if (!res.ok) throw new RequestError(502, 'The reconstruction provider returned HTTP ' + res.status + '.')
     return res.json()
   }
-  async function create(sources: unknown) {
+  async function create(sources: unknown, owner = '') {
     if (!Array.isArray(sources) || sources.length < 1 || sources.length > 4 ||
         sources.some(path => typeof path !== 'string' || !mediaPath.test(path) || path.endsWith('.glb'))) {
       throw new RequestError(422, 'Select one to four uploaded photos of the same sculpture.')
     }
-    const id = createHash('sha256').update(JSON.stringify([options, sources])).digest('hex')
+    const id = createHash('sha256').update(JSON.stringify([owner, options, sources])).digest('hex')
     const existing = row(id)
     if (existing && existing.state !== 'failed') return outcome(existing)
     const image_urls = sources.map(path => {
@@ -41,7 +42,7 @@ export function reconstructionService(db: DatabaseSync, saveMedia: (bytes: Buffe
       if (!record || record.bytes.length > 20 * 1024 * 1024) throw new RequestError(422, 'Each reconstruction photo must be available and under 20 MB.')
       return 'data:' + mime[extname(path)] + ';base64,' + Buffer.from(record.bytes).toString('base64')
     })
-    db.prepare("INSERT INTO reconstruction(id,state,started) VALUES(?,'starting',?) ON CONFLICT(id) DO UPDATE SET state='starting',provider=NULL,error=NULL,started=excluded.started").run(id, Date.now())
+    db.prepare("INSERT INTO reconstruction(id,state,started,owner) VALUES(?,'starting',?,?) ON CONFLICT(id) DO UPDATE SET state='starting',provider=NULL,error=NULL,started=excluded.started").run(id, Date.now(), owner)
     try {
       const response = await provider('/multi-image-to-3d', { ...options, image_urls })
       if (!response.id) throw new Error('Missing task ID')
@@ -56,9 +57,9 @@ export function reconstructionService(db: DatabaseSync, saveMedia: (bytes: Buffe
     }
     return outcome(row(id)!)
   }
-  async function status(id: string) {
+  async function status(id: string, owner = '') {
     const job = row(id)
-    if (!job) throw new RequestError(404, 'Reconstruction not found.')
+    if (!job || (job.owner !== null && job.owner !== owner)) throw new RequestError(404, 'Reconstruction not found.')
     if (job.state === 'starting' && Date.now() - job.started > 60000) return { ...outcome(job), state: 'unconfirmed', error: 'Check the Meshy task history. Submission could not be confirmed.' }
     if (job.state !== 'working' || !job.provider) return outcome(job)
     const task = await provider('/tasks/' + encodeURIComponent(job.provider))
@@ -80,7 +81,7 @@ export function reconstructionService(db: DatabaseSync, saveMedia: (bytes: Buffe
       }
       const bytes = Buffer.concat(chunks)
       if (extension(bytes) !== '.glb') throw new RequestError(502, 'The provider returned an invalid model.')
-      db.prepare("UPDATE reconstruction SET state='ready',model=? WHERE id=?").run(saveMedia(bytes), id)
+      db.prepare("UPDATE reconstruction SET state='ready',model=? WHERE id=?").run(saveMedia(bytes, owner), id)
     }
     return { ...outcome(row(id)!), progress: Number(task.progress || 0) }
   }

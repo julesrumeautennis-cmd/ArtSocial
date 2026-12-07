@@ -2,6 +2,9 @@ import { defineConfig } from '@playwright/test'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 
+import { testAccountConfig } from './tests/accounts.ts'
+
+const { url, publicKey } = testAccountConfig()
 const port = Number(process.env.ARTSOCIAL_TEST_PORT || 4291)
 export default defineConfig({
   testDir: './tests/browser',
@@ -15,7 +18,7 @@ export default defineConfig({
     launchOptions: { args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader'] } },
   webServer: {
     command: 'node server/index.ts',
-    env: { PORT: String(port), HOST: '127.0.0.1', ARTSOCIAL_DATA_DIR: join(tmpdir(), 'artsocial-browser-' + process.pid) },
+    env: { SUPABASE_URL: url, SUPABASE_PUBLISHABLE_KEY: publicKey, VITE_SUPABASE_URL: url, VITE_SUPABASE_PUBLISHABLE_KEY: publicKey, PORT: String(port), HOST: '127.0.0.1', ARTSOCIAL_DATA_DIR: join(tmpdir(), 'artsocial-browser-' + process.pid) },
     url: 'http://127.0.0.1:' + port + '/api/health', reuseExistingServer: false, timeout: 30000,
   }
 })

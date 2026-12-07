@@ -15,3 +15,6 @@ button:disabled{cursor:default}
 .app-message button,.app-notice button{color:#fff;background:#324537;border:0;border-radius:2rem;padding:.7rem 1.1rem}
 .app-notice{z-index:100;position:fixed;bottom:1rem;left:50%;transform:translateX(-50%);display:flex;align-items:center;gap:1rem;max-width:90vw;padding:.7rem .9rem;background:#f7f7f0;border:1px solid #d5d8c9;border-radius:1rem;box-shadow:0 4px 32px #18251522}
 @media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}}
+.app-auth{min-height:100svh;display:grid;align-content:center;justify-items:center;gap:1rem;padding:2rem 1rem}
+.app-auth-home,.app-recovery button{color:inherit;background:none;border:0;text-decoration:underline;text-underline-offset:.25em}
+.app-recovery{margin:1rem auto 6rem;padding:1rem;max-width:38rem}

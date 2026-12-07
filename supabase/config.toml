@@ -1,0 +1,19 @@
+project_id = "artsocial"
+
+[api]
+enabled = true
+port = 54321
+schemas = ["public", "graphql_public"]
+extra_search_path = ["public", "extensions"]
+
+[db]
+port = 54322
+major_version = 17
+
+[auth]
+site_url = "http://localhost:5173"
+enable_signup = true
+enable_anonymous_sign_ins = false
+
+[functions.artsocial-register]
+verify_jwt = false

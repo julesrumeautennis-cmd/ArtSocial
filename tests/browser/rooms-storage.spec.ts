@@ -1,13 +1,25 @@
 import { test, expect, type Page } from '@playwright/test'
+import { signInArtist } from './account'
 import { catalogue } from '../../src/core/catalogue'
 import type { Exhibition } from '../../src/core/types'
 
+async function waitForArtworkTexture(page: Page, url: string) {
+  await page.evaluate(async source => {
+    const image = new Image()
+    image.src = source
+    await image.decode()
+    await new Promise<void>(resolve => requestAnimationFrame(() => requestAnimationFrame(() => resolve())))
+  }, url)
+}
+
 async function saveCopies(page: Page, copies: Exhibition[]) {
+  const owner = await signInArtist(page)
   await page.goto('/profile')
-  await page.evaluate(exhibitions => {
-    for (const show of exhibitions) localStorage.setItem('artsocial.draft.v1.' + show.id, JSON.stringify(show))
-  }, copies)
+  await page.evaluate(({exhibitions, owner}) => {
+    for (const show of exhibitions) localStorage.setItem('artsocial.account.' + owner + '.draft.' + show.id, JSON.stringify(show))
+  }, {exhibitions: copies, owner})
   await page.reload()
+  return owner
 }
 
 function reserveDraft(): Exhibition {
@@ -21,6 +33,7 @@ function reserveDraft(): Exhibition {
 }
 
 test('an artist can choose the gallery on the first screen of a new exhibition', async ({ page }) => {
+  await signInArtist(page)
   await page.goto('/')
   await page.getByRole('button', { name: 'Create exhibition', exact: true }).first().click()
   const room = page.getByLabel('Gallery room')
@@ -60,15 +73,15 @@ test('a four-work desktop reserve fits on screen and stays interactive after los
 
 test('the studio reserve turns a work before inspection and scrolls through a long collection', async ({ page }) => {
   const draft = reserveDraft()
-  await saveCopies(page, [draft])
-  await page.evaluate(id => localStorage.setItem('artsocial.studio.v1.' + id,
-    JSON.stringify({ stage: 'storage', surface: 'north', media: ['painting'] })), draft.id)
+  const owner = await saveCopies(page, [draft])
+  await page.evaluate(({owner, id}) => localStorage.setItem('artsocial.account.' + owner + '.studio.' + id,
+    JSON.stringify({ stage: 'storage', surface: 'north', media: ['painting'] })), { owner, id: draft.id })
   await page.goto('/studio/' + draft.id)
   const collection = page.getByRole('group', { name: 'Artwork collection' })
   await expect(collection).toHaveAttribute('data-collection-renderer', 'webgl')
   const first = collection.getByRole('button', { name: 'Inspect Study 1 from Reserve studies', exact: true })
   await expect(first).toBeInViewport()
-  await page.waitForLoadState('networkidle')
+  await waitForArtworkTexture(page, draft.artworks[0].image)
   const box = (await first.boundingBox())!
   const x = Math.round(box.x + box.width / 2), y = Math.round(box.y + box.height / 2)
   const sample = () => page.screenshot({ clip: { x: x - 32, y: y - 28, width: 64, height: 56 } })
@@ -82,7 +95,7 @@ test('the studio reserve turns a work before inspection and scrolls through a lo
   await page.mouse.up()
   await expect(page.getByRole('heading', { name: 'Artwork storage' })).toBeVisible()
   await expect(first).toBeFocused()
-  const draftBytes = await page.evaluate(id => localStorage.getItem('artsocial.draft.v1.' + id), draft.id)
+  const draftBytes = await page.evaluate(({id, owner}) => localStorage.getItem('artsocial.account.' + owner + '.draft.' + id), { id: draft.id, owner })
   expect(JSON.parse(draftBytes!).artworks).toEqual(draft.artworks)
 
   // Scroll on the floor. A large collection should reveal more works without shrinking them.
@@ -107,12 +120,13 @@ test('a touch drag rotates a work, a swipe on the floor browses, and a tap opens
   const context = await browser.newContext({ baseURL, viewport: { width: 414, height: 860 }, isMobile: true, hasTouch: true, reducedMotion: 'reduce' })
   try {
     const page = await context.newPage()
-    await saveCopies(page, [reserveDraft()])
+    const draft = reserveDraft()
+    await saveCopies(page, [draft])
     await page.getByRole('button', { name: 'Your Storage', exact: true }).tap()
     const collection = page.getByRole('group', { name: 'Artwork collection' })
     await expect(collection).toHaveAttribute('data-collection-renderer', 'webgl')
     const first = collection.getByRole('button', { name: 'Inspect Study 1 from Reserve studies', exact: true })
-    await page.waitForLoadState('networkidle')
+    await waitForArtworkTexture(page, draft.artworks[0].image)
     const initial = (await first.boundingBox())!
     const cdp = await context.newCDPSession(page)
     async function swipe(startX: number, y: number, endX: number) {
@@ -182,9 +196,9 @@ test('a room change validates installed works and the new choice survives a relo
   const work = catalogue[0].artworks[0]
   const draft: Exhibition = { ...catalogue[1], id: 'room-choice', status: 'draft',
     artworks: [work], placements: [{ id: 'on-west', artworkId: work.id, surface: 'west', x: 145, y: 155 }] }
-  await saveCopies(page, [draft])
-  await page.evaluate(id => localStorage.setItem('artsocial.studio.v1.' + id,
-    JSON.stringify({ stage: 'overview', surface: 'north', media: ['painting'] })), draft.id)
+  const owner = await saveCopies(page, [draft])
+  await page.evaluate(({owner, id}) => localStorage.setItem('artsocial.account.' + owner + '.studio.' + id,
+    JSON.stringify({ stage: 'overview', surface: 'north', media: ['painting'] })), { owner, id: draft.id })
   await page.goto('/studio/' + draft.id)
   const room = page.getByLabel('Gallery room')
   await room.selectOption('salon')
@@ -226,9 +240,7 @@ test('the two public editions enter different 3D rooms on a landscape phone', as
     }
     expect(errors).toEqual([])
     await page.goto(root + '/storage')
-    await expect(page.getByRole('heading', { name: 'Your storage is empty' })).toBeVisible()
+    await expect(page.getByLabel('Username', {exact:true})).toBeVisible()
     await expect(page.getByRole('button', { name: 'Create exhibition' })).toHaveCount(0)
-    await page.getByRole('button', { name: 'Back to profile' }).tap()
-    await expect(page).toHaveURL(/\/profile$/)
   } finally { await context.close() }
 })

@@ -33,15 +33,13 @@ export function ImportWorks({ artworks, media, save, onBusy, onReview, onStorage
           const preview = URL.createObjectURL(file)
           const image = await loadImage(preview).finally(() => URL.revokeObjectURL(preview))
           // The browser's intrinsic dimensions include the image's orientation.
-          const size = medium === 'sculpture'
-            ? { width: 0, height: 0 }
-            : { ...fitImageSize(image.naturalWidth, image.naturalHeight), imageAspect: image.naturalWidth / image.naturalHeight }
+          const size = { ...fitImageSize(image.naturalWidth, image.naturalHeight), imageAspect: image.naturalWidth / image.naturalHeight }
           const url = await uploadAsset(file)
           const id = itemId()
           const work: Artwork = {
             id, image: url, title: file.name.replace(/\.[^.]+$/, '').replace(/[_-]+/g, ' ').trim().slice(0, 200) || 'Untitled',
             medium, ...size, texture: '', description: '',
-            mount: medium === 'sculpture' ? 'floor' : 'wall',
+            mount: 'wall',
           }
           save(current => ({ ...current, artworks: [...current.artworks, work], cover: current.cover || url }))
           if (!firstAdded.current) firstAdded.current = id

@@ -4,14 +4,20 @@
   "installCommand": "npm ci --include=dev",
   "buildCommand": "npm run build",
   "outputDirectory": "dist",
-  "regions": ["iad1"],
+  "regions": [
+    "iad1"
+  ],
   "rewrites": [
+    { "source": "/account-config.js", "destination": "/api/account-config" },
     { "source": "/api/:path*", "destination": "/api/gallery?route=api/:path*" },
     { "source": "/media/:file", "destination": "/api/gallery?route=media/:file" },
     { "source": "/visit/:id", "destination": "/index.html" },
     { "source": "/studio/:id", "destination": "/index.html" },
     { "source": "/explore", "destination": "/index.html" },
     { "source": "/storage", "destination": "/index.html" },
-    { "source": "/profile", "destination": "/index.html" }
+    { "source": "/profile", "destination": "/index.html" },
+    { "source": "/auth", "destination": "/index.html" },
+    { "source": "/messages", "destination": "/index.html" },
+    { "source": "/create", "destination": "/index.html" }
   ]
 }

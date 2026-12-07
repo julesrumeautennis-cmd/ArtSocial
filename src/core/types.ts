@@ -1,3 +1,5 @@
+import type { ReactNode } from 'react'
+
 export type Medium = 'painting' | 'photograph' | 'sculpture'
 export type Wall = 'north' | 'east' | 'south' | 'west'
 export type Surface = Wall | 'floor'
@@ -33,6 +35,7 @@ export interface Placement {
 }
 
 export interface Exhibition {
+  artistId?: string
   id: string
   roomVersion?: RoomVersion
   title: string
@@ -78,18 +81,26 @@ export interface StudioProps {
   onExit: () => void
 }
 
+export type DashboardPage = 'home' | 'explore' | 'profile' | 'messages'
+
 export interface DashboardProps {
-  page: 'home' | 'explore' | 'profile'
+  page: DashboardPage
+  artistId?: string
+  profileStats?: { followers: number; rank: number | null; views: number }
+  accountSettings?: ReactNode
+  messages?: ReactNode
+  onSignOut?: () => void
+  onSignIn?: () => void
   mine: Exhibition[]
   published: Exhibition[]
   profile: Profile
   canCreate: boolean
-  onNavigate: (page: 'home' | 'explore' | 'profile') => void
+  onNavigate: (page: DashboardPage) => void
   onCreate: () => void
   onStorage: () => void
   onEdit: (id: string) => void
   onVisit: (id: string) => void
-  onProfileSave: (profile: Profile) => void
+  onProfileSave: (profile: Profile) => Promise<void>
 }
 
 export interface VisitProps {

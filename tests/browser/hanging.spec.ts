@@ -1,4 +1,5 @@
 import { test, expect, type Page } from '@playwright/test'
+import { signInArtist } from './account'
 import { catalogue } from '../../src/core/catalogue'
 import type { Artwork, Exhibition, Placement } from '../../src/core/types'
 
@@ -14,15 +15,17 @@ function withoutWebGL(page: Page) {
 async function openStudy(page: Page, stage: 'editor' | 'storage' | 'review', artworks: Artwork[], placements: Placement[], legacy = false) {
   const draft: Exhibition = { ...catalogue[0], id: 'hanging-study', status: 'draft',
     roomVersion: legacy ? undefined : 'dulwich', artworks, placements }
-  await page.addInitScript(({ draft, stage }) => {
-    const key = 'artsocial.draft.v1.' + draft.id
+  const owner = await signInArtist(page)
+  await page.addInitScript(({ draft, stage, owner }) => {
+    const key = 'artsocial.account.' + owner + '.draft.' + draft.id
     if (localStorage.getItem(key)) return
     localStorage.setItem(key, JSON.stringify(draft))
-    localStorage.setItem('artsocial.studio.v1.' + draft.id, JSON.stringify({
+    localStorage.setItem('artsocial.account.' + owner + '.studio.' + draft.id, JSON.stringify({
       stage, surface: 'north', artworkId: draft.artworks[0].id, media: ['painting', 'photograph'],
     }))
-  }, { draft, stage })
+  }, { draft, stage, owner })
   await page.goto('/studio/' + draft.id)
+  return owner
 }
 
 test('older drafts retain entered measurements and unfinished images receive a proportional proposal', async ({ page }) => {
@@ -49,16 +52,16 @@ for (const fallback of [false, true]) {
     const placements: Placement[] = art.map((work, i) => ({
       id: 'installation-' + i, artworkId: work.id, surface: 'north', x: 600 + i * 220, y: 210,
     }))
-    await openStudy(page, 'editor', art, placements)
+    const owner = await openStudy(page, 'editor', art, placements)
     const surface = page.locator(fallback ? '.ag-flat-surface' : 'canvas')
     await expect(surface).toBeVisible()
     await expect(page.getByText('Loading gallery…')).toBeHidden()
     await expect(page.getByRole('button', { name: 'Position', exact: true })).toHaveAttribute('aria-expanded', 'false')
-    const location = () => page.evaluate(() => {
-      const draft: Exhibition = JSON.parse(localStorage.getItem('artsocial.draft.v1.hanging-study')!)
+    const location = () => page.evaluate(owner => {
+      const draft: Exhibition = JSON.parse(localStorage.getItem('artsocial.account.' + owner + '.draft.hanging-study')!)
       const p = draft.placements.find(p => p.id === 'installation-0')!
       return { x: p.x, y: p.y, count: draft.placements.length }
-    })
+    }, owner)
     // Start away from the centre of the work to catch snapping the centre to the pointer.
     const wall = (await surface.boundingBox())!
     const grip = { x: wall.x + wall.width / 2 + 15, y: wall.y + wall.height / 2 + 9 }

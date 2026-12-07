@@ -1,6 +1,5 @@
 import { useState } from 'react'
-import { ArrowLeft, ArrowRight, Check, Plus, X } from 'lucide-react'
-import SculptureReconstruction from '../core/SculptureReconstruction'
+import { ArrowLeft, ArrowRight, Plus } from 'lucide-react'
 import { fitImageSize, resizeImageSize } from '../core/artwork-size'
 import { uploadAsset } from '../core/api'
 import { validatePlacement } from '../core/layout'
@@ -25,7 +24,7 @@ function initialImageSize(work: Artwork, aspect: number) {
 type Props = {
   work: Artwork
   exhibition: Exhibition
-  media: Medium[]
+  media: readonly Medium[]
   save: SaveChanges
   onSelect: (id: string) => void
   onDone: () => void
@@ -43,7 +42,7 @@ export default function ArtworkReview({ work, exhibition, media, save, onSelect,
   const [error, setError] = useState('')
   const [busy, setBusy] = useState('')
   const index = exhibition.artworks.findIndex(item => item.id === work.id)
-  const choices = [...new Set([...media, work.medium])]
+  const choices = [...new Set([...media.filter(value => value !== 'sculpture'), work.medium])]
   const existing = exhibition.placements.find(p => p.artworkId === work.id)
   function patch(changes: Partial<Artwork>) {
     save(current => ({ ...current, artworks: current.artworks.map(a => a.id === work.id ? { ...a, ...changes } : a) }))
@@ -149,43 +148,29 @@ export default function ArtworkReview({ work, exhibition, media, save, onSelect,
     if (height === dimensionInput(work.height)) size.height = work.height
     if (saveSize(size, true)) next()
   }
-  async function attach(files: File[], kind: 'image' | 'views' | 'model') {
-    if (!files.length || busy) return
-    const model = kind === 'model'
-    if (kind === 'views' && (work.views?.length || 0) + files.length > 24) { setError('Choose up to 24 additional views per sculpture.'); return }
-    setBusy('Uploading ' + kind + '…')
+  async function replaceImage(file?: File) {
+    if (!file || busy) return
+    setBusy('Uploading image…')
     onBusy(true)
     setError('')
     try {
-      for (const file of files) {
-        if (model ? !file.name.toLowerCase().endsWith('.glb') : !acceptsImage(file)) throw new Error('Choose ' + (model ? 'a GLB model.' : 'a JPEG, PNG or WebP image.'))
-        let replacementSize: Partial<Artwork> = {}
-        if (!model) {
-          const preview = URL.createObjectURL(file)
-          const image = await loadImage(preview).finally(() => URL.revokeObjectURL(preview))
-          if (kind === 'image') {
-            replacementSize.imageAspect = image.naturalWidth / image.naturalHeight
-            if (imageWork) {
-              const longEdge = Math.max(work.width, work.height) || 70
-              const size = fitImageSize(image.naturalWidth, image.naturalHeight, longEdge)
-              if (!checkSize({ ...size, depth: work.depth }, true)) return
-              replacementSize = { ...replacementSize, ...size }
-            }
-          }
-        }
-        const url = await uploadAsset(file)
-        save(current => ({
-          ...current,
-          cover: kind === 'image' && current.cover === work.image ? url : current.cover,
-          artworks: current.artworks.map(a => a.id !== work.id ? a : kind === 'views'
-            ? { ...a, views: [...(a.views || []), url] }
-            : { ...a, ...replacementSize, [kind]: url }),
-        }))
-        if (replacementSize.width && replacementSize.height) {
-          setWidth(dimensionInput(replacementSize.width))
-          setHeight(dimensionInput(replacementSize.height))
-          setEditedAxis(undefined)
-        }
+      if (!acceptsImage(file)) throw new Error('Choose a JPEG, PNG or WebP image.')
+      const preview = URL.createObjectURL(file)
+      const image = await loadImage(preview).finally(() => URL.revokeObjectURL(preview))
+      const imageAspect = image.naturalWidth / image.naturalHeight
+      const size = imageWork ? fitImageSize(image.naturalWidth, image.naturalHeight, Math.max(work.width, work.height) || 70) : {}
+      if ('width' in size && !checkSize({ ...size, depth: work.depth } as Dimensions, true)) return
+      const url = await uploadAsset(file)
+      save(current => ({
+        ...current,
+        cover: current.cover === work.image ? url : current.cover,
+        artworks: current.artworks.map(a => a.id === work.id ? { ...a, ...size, imageAspect, image: url } : a),
+      }))
+      if (imageWork) {
+        const updated = { ...work, ...size }
+        setWidth(dimensionInput(updated.width))
+        setHeight(dimensionInput(updated.height))
+        setEditedAxis(undefined)
       }
     } catch (e) { setError(messageFrom(e)) }
     finally { setBusy(''); onBusy(false) }
@@ -196,7 +181,7 @@ export default function ArtworkReview({ work, exhibition, media, save, onSelect,
         if (imageWork && !work.imageAspect) setError('Could not read the original image. Replace it to resize this work.')
       }} /></div>
       <figcaption>{mediaNames[work.medium]}</figcaption>
-      <label className="as-upload-small"><Plus size={14} /> Replace image<input type="file" disabled={!!busy} accept={mediaAccept} onChange={e => { void attach(Array.from(e.target.files || []), 'image'); e.target.value = '' }} /></label>
+      <label className="as-upload-small"><Plus size={14} /> Replace image<input type="file" disabled={!!busy} accept={mediaAccept} onChange={e => { void replaceImage(e.target.files?.[0]); e.target.value = '' }} /></label>
     </figure>
     <form className="as-review-form" onSubmit={e => { e.preventDefault(); step(() => !isSingleEdit && index + 1 < exhibition.artworks.length ? onSelect(exhibition.artworks[index + 1].id) : onDone()) }}>
       <div className="as-review-heading"><p className="as-review-count" id="as-review-count">Artwork {index + 1} of {exhibition.artworks.length}</p><h1>Artwork details</h1></div>
@@ -233,24 +218,9 @@ export default function ArtworkReview({ work, exhibition, media, save, onSelect,
           {imageWork && <label>Depth (cm)<input type="number" step="any" min="0" max={20000} value={depth}
             onChange={e => updateSculptureSize('depth', e.target.value)} /></label>}
         </details>
-        {work.medium === 'sculpture' && <div className="as-attachments">
-          <span>Sculpture assets <small>Optional</small></span>
-          <p className="as-note">Use a front view on a plain or transparent background. Add a side view first to refine the estimated volume, or upload a GLB for faithful geometry.</p>
-          <div className="as-row">
-            <label className="as-upload-small"><Plus size={14} /> Add views<input type="file" multiple accept={mediaAccept} onChange={e => { void attach(Array.from(e.target.files || []), 'views'); e.target.value = '' }} /></label>
-            <label className="as-upload-small"><Plus size={14} /> {work.model ? 'Replace GLB' : 'Add GLB'}<input type="file" accept=".glb" onChange={e => { void attach(Array.from(e.target.files || []), 'model'); e.target.value = '' }} /></label>
-          </div>
-          {work.model && <div className="as-row"><Check size={14} /> GLB attached<button type="button" className="as-icon" aria-label="Remove GLB" onClick={() => patch({ model: undefined })}><X size={14} /></button></div>}
-          <div className="as-row">{work.views?.map((url, i) => <button className="as-view-thumb" type="button" key={i} aria-label={'Remove view ' + (i + 1)} onClick={() => patch({ views: work.views!.filter((_, n) => n !== i) })}><img src={url} alt="" /><X size={12} /></button>)}</div>
-        </div>}
         {existing && <button className="as-link" type="button" onClick={() => { save(current => ({ ...current, placements: current.placements.filter(p => p.artworkId !== work.id) })); setError('') }}>Return work to storage</button>}
       </fieldset>
-      {work.medium === 'sculpture' && <div hidden={!!busy && busy !== 'Reconstructing sculpture…'}>
-        <SculptureReconstruction artwork={work} onModel={url => patch({ model: url })} onBusy={value => {
-          onBusy(value)
-          setBusy(value ? 'Reconstructing sculpture…' : '')
-        }} />
-      </div>}
+
       </div>
       {busy && <p role="status">{busy}</p>}
       {error && <p className="as-error" role="alert">{error}</p>}

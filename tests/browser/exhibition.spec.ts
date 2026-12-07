@@ -1,4 +1,5 @@
 import { test, expect, devices } from '@playwright/test'
+import { signInArtist } from './account'
 import { readFile } from 'node:fs/promises'
 
 test('a returning visitor can reuse the gallery panorama across exhibitions', async ({ request }) => {
@@ -21,6 +22,7 @@ test('an artist uploads original files, installs them to scale, publishes, and a
   const errors: string[] = []
   page.on('pageerror', e => errors.push(e.message))
   const button = (name: string | RegExp) => page.getByRole('button', { name, exact: typeof name === 'string' })
+  await signInArtist(page)
   await page.goto('/')
   await button('Create exhibition').first().click()
   const draftUrl = page.url()
@@ -132,7 +134,7 @@ test('an artist uploads original files, installs them to scale, publishes, and a
     await phone.goto('/')
     await expect(phone.getByRole('button', {name:'Create exhibition'})).toHaveCount(0)
     await phone.goto(draftUrl)
-    await expect(phone.getByText(/Open the studio on a computer/)).toBeVisible()
+    await expect(phone.getByLabel('Username', {exact: true})).toBeVisible()
   } finally { await visitor.close() }
   expect(errors).toEqual([])
 })
@@ -144,7 +146,9 @@ test('browse and search published exhibitions, then save a portfolio', async ({ 
     const monet = exhibitions.find((show: {id: string}) => show.id === 'the-shape-of-light')
     await route.fulfill({ json: [...exhibitions, { ...monet, id: 'second-monet', title: 'Another season' }] })
   })
+  await signInArtist(page)
   await page.goto('/explore')
+  await page.getByRole('searchbox').fill('Monet')
   await expect(page.getByText('Water Lilies', {exact: true}).first()).toBeVisible()
   await page.getByRole('button', {name: 'Browse exhibitions by Claude Monet'}).first().press('Enter')
   await expect(page.getByRole('status')).toContainText('2 exhibitions by Claude Monet')
@@ -165,6 +169,7 @@ test('browse and search published exhibitions, then save a portfolio', async ({ 
 
 test('a phone photograph uses its upright aspect immediately on import', async ({ page }) => {
   const button = (name: string) => page.getByRole('button', { name, exact: true })
+  await signInArtist(page)
   await page.goto('/')
   await button('Create exhibition').first().click()
   await button('Start exhibition').click()
@@ -189,62 +194,11 @@ test('a phone photograph uses its upright aspect immediately on import', async (
   await expect(button('Open storage')).toBeEnabled()
 })
 
-test('a photographed sculpture becomes an orbitable study and can be dropped on the gallery floor', async ({ page }) => {
-  const button = (name: string | RegExp) => page.getByRole('button', { name, exact: typeof name === 'string' })
-  await page.goto('/')
-  await button('Create exhibition').first().click()
-  await button('Start exhibition').click()
-  await button('Sculpture').click()
-  await button('Continue to import').click()
-  const png = await page.evaluate(() => {
-    const canvas = document.createElement('canvas')
-    canvas.width = 180; canvas.height = 240
-    const c = canvas.getContext('2d')!
-    c.fillStyle = '#a8502d'
-    c.beginPath(); c.moveTo(70, 24); c.lineTo(110, 24); c.lineTo(108, 65)
-    c.bezierCurveTo(160, 130, 135, 195, 110, 215)
-    c.lineTo(72, 215); c.bezierCurveTo(35, 178, 30, 125, 72, 65); c.closePath(); c.fill()
-    return canvas.toDataURL().split(',')[1]
-  })
-  await page.getByLabel('Import artwork images').setInputFiles({ name: 'Clay vessel.png', mimeType: 'image/png', buffer: Buffer.from(png, 'base64') })
-  await button('Review artworks').click()
-  await expect(page.getByLabel('Width (cm)', { exact: true })).toHaveValue('')
-  await expect(page.getByLabel('Height (cm)', { exact: true })).toHaveValue('')
-  await page.getByLabel('Width (cm)', { exact: true }).fill('55')
-  await page.getByLabel('Height (cm)', { exact: true }).fill('78')
-  await page.getByLabel('Depth (cm)').fill('42')
-  await button('Prepare artworks').click()
-  await button('Open storage').click()
-  await button(/Inspect Clay vessel from/).click()
-  await expect(page.getByText(/Estimated volume/i).first()).toBeVisible()
-  const orbit = page.locator('canvas')
-  const points = await orbit.boundingBox()
-  expect(points).toBeTruthy()
-  const cx = points!.x + points!.width * .65, cy = points!.y + points!.height * .45
-  await page.mouse.move(cx,cy); await page.mouse.down(); await page.mouse.move(cx + 55,cy + 25,{steps:6}); await page.mouse.up()
-  await button('Arrange gallery').click()
-  await button('Select surface').click()
-  await button('Gallery floor').click()
-  const surface = page.locator('canvas')
-  const surfaceArea = (await surface.boundingBox())!
-  await button(/Clay vessel/).dragTo(surface, { targetPosition: { x: surfaceArea.width * .5, y: surfaceArea.height * .5 } })
-  await button('Position').click()
-  await expect(button('Move artwork here')).toBeVisible()
-  await page.getByLabel('Editing surface').selectOption('north')
-  await button('Text').click()
-  await button('Draw label').click()
-  const wall = (await page.locator('canvas').boundingBox())!
-  await page.mouse.move(wall.x + wall.width * .43, wall.y + wall.height * .45)
-  await page.mouse.down()
-  await page.mouse.move(wall.x + wall.width * .58, wall.y + wall.height * .54, { steps: 8 })
-  await page.mouse.up()
-  const drawnWidth = await page.getByLabel('Width (cm)', { exact: true }).inputValue()
-  const drawnHeight = await page.getByLabel('Height (cm)', { exact: true }).inputValue()
-  expect(Number(drawnWidth)).toBeGreaterThan(30)
-  await page.getByLabel('Label text').fill('Fired clay')
-  await button('Save label').click()
-  await expect(page.getByText('Label saved.')).toBeVisible()
-  await button('Fired clay').click()
-  await expect(page.getByLabel('Width (cm)', { exact: true })).toHaveValue(drawnWidth)
-  await expect(page.getByLabel('Height (cm)', { exact: true })).toHaveValue(drawnHeight)
+test('new exhibitions offer painting and photography', async ({ page }) => {
+  await signInArtist(page)
+  await page.goto('/create')
+  await page.getByRole('button', {name: 'Start exhibition'}).click()
+  await expect(page.getByRole('button', {name:'Painting'})).toBeVisible()
+  await expect(page.getByRole('button', {name:'Photography'})).toBeVisible()
+  await expect(page.getByRole('button', {name:'Sculpture'})).toHaveCount(0)
 })
