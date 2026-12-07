@@ -3,6 +3,15 @@ import { signInArtist } from './account'
 import { catalogue } from '../../src/core/catalogue'
 import type { Exhibition } from '../../src/core/types'
 
+async function waitForArtworkTexture(page: Page, url: string) {
+  await page.evaluate(async source => {
+    const image = new Image()
+    image.src = source
+    await image.decode()
+    await new Promise<void>(resolve => requestAnimationFrame(() => requestAnimationFrame(() => resolve())))
+  }, url)
+}
+
 async function saveCopies(page: Page, copies: Exhibition[]) {
   const owner = await signInArtist(page)
   await page.goto('/profile')
@@ -72,7 +81,7 @@ test('the studio reserve turns a work before inspection and scrolls through a lo
   await expect(collection).toHaveAttribute('data-collection-renderer', 'webgl')
   const first = collection.getByRole('button', { name: 'Inspect Study 1 from Reserve studies', exact: true })
   await expect(first).toBeInViewport()
-  await page.waitForLoadState('networkidle')
+  await waitForArtworkTexture(page, draft.artworks[0].image)
   const box = (await first.boundingBox())!
   const x = Math.round(box.x + box.width / 2), y = Math.round(box.y + box.height / 2)
   const sample = () => page.screenshot({ clip: { x: x - 32, y: y - 28, width: 64, height: 56 } })
@@ -111,12 +120,13 @@ test('a touch drag rotates a work, a swipe on the floor browses, and a tap opens
   const context = await browser.newContext({ baseURL, viewport: { width: 414, height: 860 }, isMobile: true, hasTouch: true, reducedMotion: 'reduce' })
   try {
     const page = await context.newPage()
-    await saveCopies(page, [reserveDraft()])
+    const draft = reserveDraft()
+    await saveCopies(page, [draft])
     await page.getByRole('button', { name: 'Your Storage', exact: true }).tap()
     const collection = page.getByRole('group', { name: 'Artwork collection' })
     await expect(collection).toHaveAttribute('data-collection-renderer', 'webgl')
     const first = collection.getByRole('button', { name: 'Inspect Study 1 from Reserve studies', exact: true })
-    await page.waitForLoadState('networkidle')
+    await waitForArtworkTexture(page, draft.artworks[0].image)
     const initial = (await first.boundingBox())!
     const cdp = await context.newCDPSession(page)
     async function swipe(startX: number, y: number, endX: number) {
