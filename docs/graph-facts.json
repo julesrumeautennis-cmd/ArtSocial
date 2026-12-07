@@ -6,7 +6,7 @@
       "file_type": "concept",
       "source_file": "docs/architecture.md",
       "source_location": "First release",
-      "summary": "Artists upload batches, review one work at a time with keyboard focus on its title, accept or change its proportional 70 cm size, and enter independent measurements for sculptures.",
+      "summary": "Signed-in artists import paintings and photographs, review their aspect-linked physical sizes and arrange them in the gallery.",
       "implementation": "src/studio/Studio.tsx"
     },
     {
@@ -78,7 +78,7 @@
       "file_type": "concept",
       "source_file": "docs/architecture.md",
       "source_location": "Geometry and fidelity",
-      "summary": "Unseen surfaces and inferred depth are approximate. Optional Meshy reconstruction accepts one to four views and requires artist action and a server-side key.",
+      "summary": "Previously created sculptures retain their stored geometry and photo-derived approximations. New imports accept flat works.",
       "implementation": "server/reconstruction.ts"
     },
     {
@@ -141,15 +141,16 @@
       "file_type": "concept",
       "source_file": "docs/architecture.md",
       "source_location": "Second phase",
-      "summary": "Messaging, a cross-device social graph and a native app belong to the next phase."
+      "summary": "Subscriptions, lost-password recovery, expanded sculpture imports and a native app are future work."
     },
     {
       "id": "product:accounts",
       "label": "Durable accounts",
       "file_type": "concept",
       "source_file": "docs/architecture.md",
-      "source_location": "Second phase",
-      "summary": "Durable artist accounts, separate visitor and artist roles, and account recovery belong to phase two."
+      "source_location": "Storage and publication",
+      "summary": "Supabase Auth accounts own private synchronized drafts, profiles and publishing rights. Members can follow artists and exchange participant-only messages.",
+      "implementation": "src/social/client.ts"
     },
     {
       "id": "product:subscriptions",
@@ -322,13 +323,6 @@
     },
     {
       "source": "product:phase2",
-      "target": "product:accounts",
-      "relation": "includes",
-      "confidence": "EXTRACTED",
-      "source_file": "docs/architecture.md"
-    },
-    {
-      "source": "product:phase2",
       "target": "product:subscriptions",
       "relation": "includes",
       "confidence": "EXTRACTED",
@@ -401,6 +395,27 @@
       "source": "product:room",
       "target": "product:salon",
       "relation": "provides the mounting contract for",
+      "confidence": "EXTRACTED",
+      "source_file": "docs/architecture.md"
+    },
+    {
+      "source": "product:studio",
+      "target": "product:accounts",
+      "relation": "requires",
+      "confidence": "EXTRACTED",
+      "source_file": "docs/architecture.md"
+    },
+    {
+      "source": "product:portfolio",
+      "target": "product:accounts",
+      "relation": "uses identity from",
+      "confidence": "EXTRACTED",
+      "source_file": "docs/architecture.md"
+    },
+    {
+      "source": "product:accounts",
+      "target": "product:publication",
+      "relation": "owns",
       "confidence": "EXTRACTED",
       "source_file": "docs/architecture.md"
     }

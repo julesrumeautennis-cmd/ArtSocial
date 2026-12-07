@@ -3,6 +3,7 @@ import { createReadStream, statSync } from 'node:fs'
 import { extname, resolve, sep } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { createGalleryService } from './service.ts'
+import { accountConfigScript } from './account-config.ts'
 import { mime } from './media.ts'
 
 export function startServer(port: number, dataDir?: string, host = '0.0.0.0') {
@@ -14,7 +15,12 @@ export function startServer(port: number, dataDir?: string, host = '0.0.0.0') {
       let url: string
       try { url = decodeURIComponent(new URL(req.url || '/', 'http://localhost').pathname) }
       catch { res.writeHead(400).end(); return }
-      const isRoute = /^\/(?:|explore|profile|storage|studio\/[\w-]+|visit\/[\w-]+)\/?$/.test(url)
+      if (url === '/account-config.js') {
+        res.writeHead(200, { 'Content-Type': 'application/javascript', 'Cache-Control': 'no-store' })
+        res.end(req.method === 'HEAD' ? undefined : accountConfigScript())
+        return
+      }
+      const isRoute = /^\/(?:|explore|profile|storage|auth|messages|create|studio\/[\w-]+|visit\/[\w-]+)\/?$/.test(url)
       const file = isRoute ? resolve(root, 'index.html') : resolve(root, '.' + url)
       const stat = file.startsWith(root + sep) ? statSync(file, { throwIfNoEntry: false }) : undefined
       if (!stat?.isFile()) { res.writeHead(404).end(); return }
@@ -36,6 +42,8 @@ export function startServer(port: number, dataDir?: string, host = '0.0.0.0') {
   return server
 }
 if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
+  // Preserve explicitly supplied settings when the standalone checkout also has .env.local.
+  if (statSync('.env.local', { throwIfNoEntry: false })) process.loadEnvFile('.env.local')
   const server = startServer(Number(process.env.PORT || 4173), undefined, process.env.HOST || '0.0.0.0')
   server.once('listening', () => console.log('ArtSocial is listening on port', (server.address() as { port: number }).port))
   process.once('SIGTERM', () => server.close())

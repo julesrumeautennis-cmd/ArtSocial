@@ -4,12 +4,12 @@ export type Stage = 'start' | 'materials' | 'import' | 'review' | 'prepare' | 's
 export type Workspace = { stage: Stage; media: Medium[]; artworkId: string; surface: Surface; editingStored?: boolean; reviewBack?: 'editor'; layoutArtworkId?: string; previewBack?: Stage }
 export type SaveChanges = (change: (current: Exhibition) => Exhibition) => void
 export const mediaNames: Record<Medium, string> = { painting: 'Painting', photograph: 'Photography', sculpture: 'Sculpture' }
-export const mediaTypes = Object.keys(mediaNames) as Medium[]
+export const mediaTypes = ['painting', 'photograph'] as const
 export const surfaceName = (surface: Surface) => surface === 'floor' ? 'Gallery floor' : surface[0].toUpperCase() + surface.slice(1) + ' wall'
 export const mediaAccept = 'image/jpeg,image/png,image/webp'
 export const acceptsImage = (file: File) => ['image/jpeg', 'image/png', 'image/webp'].includes(file.type) || (!file.type && /\.(jpe?g|png|webp)$/i.test(file.name))
 export const messageFrom = (reason: unknown) => reason instanceof Error ? reason.message : 'Something went wrong. Please try again.'
-export const sessionKey = (id: string) => 'artsocial.studio.v1.' + id
+export const sessionKey = (exhibition: Exhibition) => 'artsocial.account.' + exhibition.artistId + '.studio.' + exhibition.id
 
 export { formatCentimetres as formatDimension } from '../core/artwork-size'
 export const dimensionInput = (value: number) => value > 0 ? String(value < 0.01 ? Number(value.toPrecision(2)) : Number(value.toFixed(2))) : ''
@@ -25,11 +25,11 @@ export function requireMeasurements(workspace: Workspace, exhibition: Exhibition
 export function restore(exhibition: Exhibition): Workspace {
   const initial: Workspace = {
     stage: exhibition.placements.length ? 'overview' : exhibition.artworks.length ? 'review' : 'start',
-    media: [...new Set(exhibition.artworks.map(work => work.medium))],
+    media: mediaTypes.filter(medium => exhibition.artworks.some(work => work.medium === medium)),
     artworkId: exhibition.artworks[0]?.id || '', surface: 'north',
   }
   try {
-    const stored = JSON.parse(localStorage.getItem(sessionKey(exhibition.id)) || 'null')
+    const stored = JSON.parse(localStorage.getItem(sessionKey(exhibition)) || 'null')
     if (!stored) return requireMeasurements(initial, exhibition)
     const media = mediaTypes.filter(type => stored.media?.includes(type))
     const early = ['start', 'materials', 'import']

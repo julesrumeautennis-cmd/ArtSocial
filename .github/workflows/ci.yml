@@ -14,7 +14,7 @@ jobs:
   verify:
     name: Verify prototype
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 25
     steps:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
       - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
@@ -23,6 +23,11 @@ jobs:
           cache: npm
       - run: npm ci
       - run: npx playwright install --with-deps chromium
+      - name: Start isolated Supabase Auth and social database
+        run: |
+          npm install --prefix "$RUNNER_TEMP/supabase-cli" supabase@2.83.0
+          echo "$RUNNER_TEMP/supabase-cli/node_modules/.bin" >> "$GITHUB_PATH"
+          "$RUNNER_TEMP/supabase-cli/node_modules/.bin/supabase" start -x studio,imgproxy,storage-api,realtime,logflare,vector,supavisor,postgres-meta,mailpit > "$RUNNER_TEMP/artsocial-supabase-start.log" 2>&1
       - run: npm run check
       - name: Verify the deployable image
         run: |
