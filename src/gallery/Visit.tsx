@@ -89,7 +89,8 @@ export default function Visit({ exhibition, onExit, onEnter }: VisitProps) {
   const curatedByMember = Boolean(museum && exhibition.artistId)
   const profileLabel = curatedByMember ? 'About the curator' : 'About the artist'
   const installed = museum ? museum.artworks : exhibition.artworks.filter(a => exhibition.placements.some(p => p.artworkId === a.id))
-  const selected = installed.find(a => a.id === id)
+  const museumWork = museum?.artworks.find(work => work.id === id)
+  const selected = museumWork || installed.find(a => a.id === id)
   const labels = exhibition.placements.filter(hasLabelText)
   const label = panel === 'label' && labels.find(p => p.id === id)
   const count = installed.length + (installed.length === 1 ? ' work' : ' works')
@@ -140,7 +141,7 @@ export default function Visit({ exhibition, onExit, onEnter }: VisitProps) {
     <dialog ref={dialog} className="ag-dialog" aria-label={panel === 'label' ? 'Wall label' : panel === 'work' && selected ? selected.title : panel === 'artist' ? profileLabel : 'Exhibition works'} onCancel={e => { e.preventDefault(); closePanel() }} onClick={e => { if (e.target === e.currentTarget) closePanel() }}>
       {open && <div className="ag-dialog-body"><button className="ag-close" aria-label={panel === 'label' ? 'Close wall label' : 'Close artwork catalogue'} onClick={closePanel}><X size={19}/></button>
         {label ? <WallLabelRecord text={label.text}/> :
-          panel === 'artist' && exhibition.artistProfile ? <ArtistRecord profile={exhibition.artistProfile} curator={curatedByMember}/> : panel === 'work' && selected ? <ArtRecord key={selected.id} art={selected} artist={museum?.artist || exhibition.artist} sourceUrl={museum?.artworks.find(work => work.id === selected.id)?.sourceUrl} onBack={() => setPanel('list')}/> :
+          panel === 'artist' && exhibition.artistProfile ? <ArtistRecord profile={exhibition.artistProfile} curator={curatedByMember}/> : panel === 'work' && selected ? <ArtRecord key={selected.id} art={selected} artist={museum?.artist || exhibition.artist} sourceUrl={museumWork?.sourceUrl} onBack={() => setPanel('list')}/> :
           <div className="ag-catalogue"><p className="ag-author">{exhibition.title}</p><h2>Exhibition works</h2>
             <div className="ag-catalogue-items">{installed.map(art => <button key={art.id} onClick={() => pick(art.id)}><img src={art.image} alt=""/><span><strong>{art.title}</strong><small>{art.texture || art.medium}</small></span><ArrowUpRight size={18}/></button>)}</div>
             {!installed.length && <p>No works have been installed yet.</p>}
