@@ -2,6 +2,7 @@ import { useId, useLayoutEffect, useRef, useState } from 'react'
 import type { ChangeEvent, FormEvent } from 'react'
 import { Archive, ArrowDownWideNarrow, ArrowRight, ArrowUpRight, Camera, Check, Compass, Eye, FileText, Globe, House, Image as ImageIcon, Mail, MessageCircle, Pencil, Plus, Search, Trophy, UserRound, UsersRound, X } from 'lucide-react'
 import type { DashboardProps, Exhibition, Profile } from '../core/types'
+import { getMuseumTemplate } from '../core/museums'
 import { uploadAsset } from '../core/api'
 import './dashboard.css'
 
@@ -58,6 +59,7 @@ function ExploreCard({ show, visit, browseArtist, eager, featuredWorkId }: {
   browseArtist?: (name: string) => void
 }) {
   const work = show.artworks.find(art => art.id === featuredWorkId && art.image) ?? show.artworks.find(art => art.image)
+  const venue = getMuseumTemplate(show.museumId)?.venue
   const infoId = useId()
   const workId = useId()
   return <article className="ad-explore-card">
@@ -75,6 +77,7 @@ function ExploreCard({ show, visit, browseArtist, eager, featuredWorkId }: {
       {browseArtist
         ? <button className="ad-artist-link" aria-label={`Browse exhibitions by ${show.artist}`} onClick={() => browseArtist(show.artist)}>{show.artist}</button>
         : <span>{show.artist}</span>}
+      {venue && <span>{venue}</span>}
       <Views count={show.views}/>
     </div>
   </article>
@@ -105,12 +108,14 @@ function Collection({ page, mine, onEdit, onVisit, canCreate }: Pick<DashboardPr
   </section>
 }
 
-const curatedStyles = [
-  { id: 'impressionism', name: 'Impressionism', exhibition: 'the-shape-of-light', artwork: '14620' },
-  { id: 'maritime-art', name: 'Maritime art', exhibition: 'after-the-tide', artwork: '25865' },
-  { id: 'still-life', name: 'Still life', exhibition: 'studies-in-stillness', artwork: '111436' },
-  { id: 'early-photography', name: 'Early photography', exhibition: 'after-the-tide', artwork: '36848' },
-] as const
+const curatedStyles: { id: string, name: string, works: Record<string, string> }[] = [
+  { id: 'impressionism', name: 'Impressionism', works: { 'the-shape-of-light': '14620', 'les-nympheas': 'setting-sun' } },
+  { id: 'maritime-art', name: 'Maritime art', works: { 'after-the-tide': '25865' } },
+  { id: 'still-life', name: 'Still life', works: { 'studies-in-stillness': '111436' } },
+  { id: 'early-photography', name: 'Early photography', works: { 'after-the-tide': '36848' } },
+]
+
+const searchKey = (text: string) => text.trim().normalize('NFD').replace(/\p{M}/gu, '').replace(/[’']/g, '').toLowerCase()
 
 function Explore({ entries, visit }: { entries: Exhibition[], visit: DashboardProps['onVisit'] }) {
   const initial = new URLSearchParams(location.search)
@@ -119,8 +124,8 @@ function Explore({ entries, visit }: { entries: Exhibition[], visit: DashboardPr
   const [sort, setSort] = useState(initial.get('sort') === 'recent' ? 'recent' : 'trending')
   const [styleId, setStyle] = useState<string>(() => curatedStyles.find(style => style.id === initial.get('style'))?.id ?? '')
   const styles = curatedStyles.flatMap(style => {
-    const show = entries.find(item => item.id === style.exhibition)
-    const artwork = show?.artworks.find(work => work.id === style.artwork)
+    const show = Object.keys(style.works).map(id => entries.find(item => item.id === id)).find(Boolean)
+    const artwork = show?.artworks.find(work => work.id === style.works[show.id])
     return artwork?.image ? [{ ...style, image: artwork.image }] : []
   })
   const style = styles.find(item => item.id === styleId)
@@ -139,7 +144,7 @@ function Explore({ entries, visit }: { entries: Exhibition[], visit: DashboardPr
       resultsHeading.current.focus()
     }
   }, [query, artist, sort, styleId])
-  const term = query.trim().toLowerCase()
+  const term = searchKey(query)
   const hasFilter = Boolean(term || artist || style)
   const artistKey = (name: string) => name.trim().toLowerCase()
   const artistCounts = new Map<string, number>()
@@ -148,9 +153,9 @@ function Explore({ entries, visit }: { entries: Exhibition[], visit: DashboardPr
     artistCounts.set(key, (artistCounts.get(key) ?? 0) + 1)
   }
   const results = !hasFilter ? [] : entries
-    .filter(show => !style || show.id === style.exhibition)
+    .filter(show => !style || Object.hasOwn(style.works, show.museumId ?? show.id))
     .filter(show => !artist || artistKey(show.artist) === artistKey(artist))
-    .filter(show => (show.title + ' ' + show.artist).toLowerCase().includes(term))
+    .filter(show => searchKey([show.title, show.artist, getMuseumTemplate(show.museumId)?.venue].join(' ')).includes(term))
     .sort(sort === 'trending' ? byViews : (a, b) => b.updatedAt.localeCompare(a.updatedAt))
 
   function browseArtist(name: string) {
@@ -171,7 +176,7 @@ function Explore({ entries, visit }: { entries: Exhibition[], visit: DashboardPr
 
   return <>
     <div className="ad-pagehead ad-explore-head"><h1>Explore exhibitions</h1>
-      <label className="ad-search"><Search size={20} aria-hidden="true"/><input ref={search} type="search" placeholder="Search by title or artist" aria-label="Search by title or artist" value={query} onChange={e => {
+      <label className="ad-search"><Search size={20} aria-hidden="true"/><input ref={search} type="search" placeholder="Search by title, artist or museum" aria-label="Search by title, artist or museum" value={query} onChange={e => {
         setQuery(e.target.value)
         setStyle('')
         setArtist('')
@@ -192,7 +197,7 @@ function Explore({ entries, visit }: { entries: Exhibition[], visit: DashboardPr
       {style && <button className="ad-button ad-outline ad-artist-filter" onClick={() => browseStyle('')}>Clear style filter<X size={15}/></button>}
       {artist && <button className="ad-button ad-outline ad-artist-filter" onClick={() => { setArtist(''); search.current?.focus() }} aria-label={`Clear artist filter for ${artist}`}>{artist}<X size={15}/></button>}
       <p className="ad-count" role="status">{results.length} {results.length === 1 ? 'exhibition' : 'exhibitions'}{artist && ` by ${artist}`}</p>
-      {results.length ? <div className="ad-grid">{results.map((show, index) => <ExploreCard eager={index < 2} key={show.id} show={show} visit={visit} featuredWorkId={style?.artwork}
+      {results.length ? <div className="ad-grid">{results.map((show, index) => <ExploreCard eager={index < 2} key={show.id} show={show} visit={visit} featuredWorkId={style?.works[show.museumId ?? show.id]}
         browseArtist={!artist && (artistCounts.get(artistKey(show.artist)) ?? 0) > 1 ? browseArtist : undefined}/>)}</div>
         : <div className="ad-empty"><h3>{(term || artist) ? 'No matching exhibitions.' : 'No exhibitions yet.'}</h3>{term && <button className="ad-link" onClick={() => { setQuery(''); search.current?.focus() }}>Clear search <X size={15}/></button>}</div>}
     </section>}
@@ -319,7 +324,7 @@ function Portfolio(props: DashboardProps) {
     wasEditing.current = editing
   }, [editing])
   const { profile, profileStats, onSignIn, onSignOut, artistId } = props
-  const works = props.mine.flatMap(show => show.artworks)
+  const works = props.mine.filter(show => !show.museumId).flatMap(show => show.artworks)
   const draft = props.mine.filter(item => item.status === 'draft').sort((a, b) => b.updatedAt.localeCompare(a.updatedAt))[0]
   const owned = new Set(props.mine.map(item => item.id))
   const exhibitions = props.published.filter(item => item.status === 'published' &&
@@ -371,7 +376,7 @@ function Portfolio(props: DashboardProps) {
     </div>
     <Collection {...props}/>
     {props.accountSettings}
-    <PublishedArtworks exhibitions={exhibitions} visit={props.onVisit}/>
+    <PublishedArtworks exhibitions={exhibitions.filter(show => !show.museumId)} visit={props.onVisit}/>
   </>
 }
 

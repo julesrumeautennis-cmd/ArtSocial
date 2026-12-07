@@ -1,7 +1,9 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { ArrowLeft, ArrowRight, Camera, Check, ChevronDown, Circle, Eye, Image as ImageIcon, Plus, X } from 'lucide-react'
 import Gallery from '../gallery/Gallery'
+import Visit from '../gallery/Visit'
 import { validatePlacement } from '../core/layout'
+import { getMuseumTemplate, museumTemplates } from '../core/museums'
 import { ROOM_OPTIONS } from '../core/rooms'
 import StorageCollection from './StorageCollection'
 import { WALLS, type StudioProps, type Surface, type RoomVersion } from '../core/types'
@@ -20,10 +22,11 @@ export default function Studio(props: StudioProps) { return <WorkspaceView key={
 function WorkspaceView({ exhibition, onSave, onPublish, onExit }: StudioProps) {
   const [workspace, setWorkspace] = useState(() => restore(exhibition))
   const { stage, media, artworkId, surface } = workspace
+  const museum = getMuseumTemplate(exhibition.museumId)
   const editingStored = !!workspace.editingStored
   const reviewBack = workspace.reviewBack || (editingStored ? 'storage' : 'import')
   const stepStage = stage === 'review' && editingStored ? reviewBack : stage === 'preview' ? workspace.previewBack || 'overview' : stage
-  const activeStep = stepForStage[stepStage]
+  const activeStep = museum ? undefined : stepForStage[stepStage]
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
   const previewBack = workspace.previewBack || 'overview'
@@ -59,12 +62,19 @@ function WorkspaceView({ exhibition, onSave, onPublish, onExit }: StudioProps) {
       }
     }
     setError('')
-    save(c => ({ ...c, roomVersion: version }))
+    save(c => ({ ...c, roomVersion: version, museumId: undefined, cover: c.museumId ? '' : c.cover }))
   }
+  const canChooseMuseum = stage === 'start' && !exhibition.artworks.length && !exhibition.placements.length
   const roomChoice = <label className="as-room-choice">Gallery room
-    <select value={exhibition.roomVersion || ''} onChange={e => chooseRoom(e.target.value as RoomVersion)}>
-      {!exhibition.roomVersion && <option value="" disabled>Original room</option>}
-      {ROOM_OPTIONS.map(room => <option key={room.value} value={room.value}>{room.label}</option>)}
+    <select value={exhibition.museumId || exhibition.roomVersion || ''} onChange={e => {
+      const selected = getMuseumTemplate(e.target.value)
+      if (!selected) return chooseRoom(e.target.value as RoomVersion)
+      setError('')
+      save(c => ({ ...c, museumId: selected.id, roomVersion: undefined, cover: selected.cover }))
+    }}>
+      {!exhibition.roomVersion && !museum && <option value="" disabled>Original room</option>}
+      <optgroup label="Install your artworks">{ROOM_OPTIONS.map(room => <option key={room.value} value={room.value}>{room.label}</option>)}</optgroup>
+      {canChooseMuseum && <optgroup label="Existing museums">{museumTemplates.map(item => <option key={item.id} value={item.id}>{item.title}</option>)}</optgroup>}
     </select></label>
   function editSurface(s: Surface) { go('editor', { surface: s }) }
   function preview() { go('preview', { previewBack: stage }) }
@@ -79,14 +89,14 @@ function WorkspaceView({ exhibition, onSave, onPublish, onExit }: StudioProps) {
       case 'overview': go('storage'); break
       case 'editor': go('overview'); break
       case 'preview': go(previewBack); break
-      case 'details': go('overview'); break
+      case 'details': go(museum ? 'start' : 'overview'); break
     }
   }
   async function publish() {
     if (busy) return
     const draft = current.current
     if (!draft.title.trim() || !draft.artist.trim()) { setError('Enter an exhibition title and artist name.'); return }
-    if (!draft.placements.some(p => p.artworkId)) { setError('Place at least one artwork in the gallery before publishing.'); return }
+    if (!museum && !draft.placements.some(p => p.artworkId)) { setError('Place at least one artwork in the gallery before publishing.'); return }
     for (const p of draft.placements) {
       const issue = validatePlacement(p, draft.artworks, draft.placements, draft.roomVersion)
       if (issue) { setError(surfaceName(p.surface) + ' — ' + issue); return }
@@ -98,7 +108,8 @@ function WorkspaceView({ exhibition, onSave, onPublish, onExit }: StudioProps) {
     } catch (reason) { setError(messageFrom(reason)) }
     finally { setBusy(false) }
   }
-  const backdrop = <div className="as-backdrop" aria-hidden="true" inert><Gallery mode="visit" artworks={exhibition.artworks} placements={exhibition.placements} roomVersion={exhibition.roomVersion} /></div>
+  if (museum && stage === 'preview') return <Visit exhibition={{ ...exhibition, status: 'draft', artworks: museum.artworks }} onExit={back} />
+  const backdrop = <div className="as-backdrop" aria-hidden="true" inert>{museum ? <img src={museum.cover} alt="" /> : <Gallery mode="visit" artworks={exhibition.artworks} placements={exhibition.placements} roomVersion={exhibition.roomVersion} />}</div>
   const onboarding = ['start', 'materials', 'import', 'prepare', 'details'].includes(stage)
   return <main className="as-studio">
     <header className="as-top">
@@ -116,10 +127,10 @@ function WorkspaceView({ exhibition, onSave, onPublish, onExit }: StudioProps) {
           {stage !== 'start' && !published && <button className="as-back" disabled={busy} onClick={back}><ArrowLeft size={14} /> Back</button>}
           {stage === 'start' && <div className="as-step-columns">
             <h1>Create an<br /><em>exhibition.</em></h1>
-            <div className="as-step-action"><p className="as-lede">Bring your artworks into the gallery, arrange them at scale, and open the doors to visitors.</p>
+            <div className="as-step-action"><p className="as-lede">{museum ? `Introduce visitors to ${museum.title} by ${museum.artist}. The museum’s existing installation is part of your exhibition.` : 'Choose a room for your artworks or introduce a collection from an existing museum.'}</p>
               {roomChoice}
               {error && <p className="as-error" role="alert">{error}</p>}
-              <button className="as-primary" onClick={() => go('materials')}>Start exhibition<ArrowRight size={17} /></button></div>
+              <button className="as-primary" onClick={() => go(museum ? 'details' : 'materials')}>Start exhibition<ArrowRight size={17} /></button></div>
           </div>}
           {stage === 'materials' && <div className="as-step-columns"><div><h1>What will you<br /><em>exhibit?</em></h1>
             <p className="as-lede">Select all the media in your exhibition.</p></div>
@@ -131,9 +142,9 @@ function WorkspaceView({ exhibition, onSave, onPublish, onExit }: StudioProps) {
           {stage === 'prepare' && <PrepareWorks artworks={exhibition.artworks} onReady={() => go('storage')} onBack={() => go('review')} />}
           {stage === 'details' && (published ? <><span className="as-eyebrow"><Check size={16} /> Published</span><h1>Your exhibition<br /><em>is open.</em></h1><p className="as-lede">{exhibition.title} · {exhibition.artist}</p><button className="as-primary" onClick={onExit}>Return to dashboard<ArrowRight size={16} /></button></> :
             <form className="as-step-columns" onSubmit={e => { e.preventDefault(); void publish() }}><div><h1>Exhibition details</h1>
-                <p className="as-note">{installedCount} of {exhibition.artworks.length} artworks installed. Works in storage stay out of the visitor gallery.</p></div>
+                <p className="as-note">{museum ? `${museum.title} · ${museum.artist} · ${museum.artworks.length} works. Your title and introduction accompany the museum visit.` : `${installedCount} of ${exhibition.artworks.length} artworks installed. Works in storage stay out of the visitor gallery.`}</p></div>
               <div className="as-step-action"><fieldset disabled={busy}><label>Exhibition title<input autoFocus maxLength={180} required value={exhibition.title} onChange={e => save(c => ({ ...c, title: e.target.value }))} /></label>
-                <label>Artist name<input maxLength={140} required value={exhibition.artist} onChange={e => save(c => ({ ...c, artist: e.target.value }))} /></label>
+                <label>{museum ? 'Curated by' : 'Artist name'}<input maxLength={140} required value={exhibition.artist} onChange={e => save(c => ({ ...c, artist: e.target.value }))} /></label>
                 <label>Description <small>Optional</small><textarea maxLength={6000} rows={3} value={exhibition.description} onChange={e => save(c => ({ ...c, description: e.target.value }))} /></label></fieldset>
               {error && <p className="as-error" role="alert">{error}</p>}
               <div className="as-actions"><button disabled={busy} className="as-quiet" type="button" onClick={preview}><Eye size={15} /> Preview</button><button className="as-primary" disabled={busy}>{busy ? 'Publishing…' : 'Publish exhibition'}<ArrowRight size={15} /></button></div>

@@ -24,13 +24,16 @@ export function requireMeasurements(workspace: Workspace, exhibition: Exhibition
 
 export function restore(exhibition: Exhibition): Workspace {
   const initial: Workspace = {
-    stage: exhibition.placements.length ? 'overview' : exhibition.artworks.length ? 'review' : 'start',
+    stage: exhibition.museumId ? 'details' : exhibition.placements.length ? 'overview' : exhibition.artworks.length ? 'review' : 'start',
     media: mediaTypes.filter(medium => exhibition.artworks.some(work => work.medium === medium)),
     artworkId: exhibition.artworks[0]?.id || '', surface: 'north',
   }
   try {
     const stored = JSON.parse(localStorage.getItem(sessionKey(exhibition)) || 'null')
     if (!stored) return requireMeasurements(initial, exhibition)
+    if (exhibition.museumId) {
+      return { ...initial, stage: ['start', 'preview'].includes(stored.stage) ? stored.stage : 'details', previewBack: 'details' }
+    }
     const media = mediaTypes.filter(type => stored.media?.includes(type))
     const early = ['start', 'materials', 'import']
     const later = ['review', 'prepare', 'storage', 'overview', 'editor', 'preview', 'details']

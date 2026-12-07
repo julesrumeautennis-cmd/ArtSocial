@@ -194,3 +194,12 @@
 .ag-flat-glazing { position: absolute; inset: 0; background: repeating-linear-gradient(to right, transparent 0 calc(20% - 3px), #70746b calc(20% - 3px) 20%), linear-gradient(#e5ece9, #b5c1ae); pointer-events: none; }
 .ag-flat-planter { position: absolute; border-radius: 50%; background: #65755a; border: 2px solid #b4b2a1; pointer-events: none; }
 .ag-flat-surface, .ag-flat-surface button, .ag-flat-surface img { user-select: none; -webkit-user-select: none; }
+.ag-museum-cover { display: block; width: 100%; height: 100%; object-fit: cover; }
+.ag-museum.ag-entered { display: flex; flex-direction: column; background: var(--ag-paper); }
+.ag-museum.ag-entered .ag-topbar {
+  position: static; align-items: center; flex-wrap: wrap; gap: 4px; padding: max(4px, env(safe-area-inset-top)) max(8px, env(safe-area-inset-right)) 4px max(8px, env(safe-area-inset-left));
+}
+.ag-museum .ag-topbar a { color: inherit; text-decoration: none; }
+.ag-museum-tour { position: relative; flex: 1; min-height: 0; }
+.ag-museum-tour iframe { display: block; border: 0; width: 100%; height: 100%; }
+.ag-museum-tour p { position: absolute; inset: 0; display: grid; place-items: center; background: var(--ag-paper); pointer-events: none; }

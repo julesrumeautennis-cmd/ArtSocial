@@ -148,6 +148,13 @@ test('Explore starts with themes and each theme presents its real artwork', asyn
     await expect(results.getByRole('button', { name: 'Visit ' + theme.exhibition })).toBeVisible()
     await expect(results.getByText(theme.artwork, { exact: true })).toBeVisible()
   }
+  await page.getByRole('button', { name: 'Impressionism', exact: true }).click()
+  await expect(page.getByRole('button', { name: 'Visit Les Nymphéas' })).toBeVisible()
+  await page.getByRole('searchbox').fill("Musee de l'Orangerie")
+  await expect(page.getByRole('button', { name: 'Visit Les Nymphéas' })).toBeVisible()
+  await expect(page.getByText('Musée de l’Orangerie, Paris', { exact: true })).toBeVisible()
+  await page.getByRole('searchbox').fill('nympheas')
+  await expect(page.getByRole('button', { name: 'Visit Les Nymphéas' })).toBeVisible()
   await page.getByRole('searchbox').fill('Stillness')
   await expect(page.getByRole('button', { name: 'Visit Studies in Stillness' })).toBeVisible()
   await expect(page).not.toHaveURL(/style=/)
