@@ -10,6 +10,144 @@ async function saveCopies(page: Page, copies: Exhibition[]) {
   await page.reload()
 }
 
+function reserveDraft(): Exhibition {
+  const edition = catalogue[0]
+  return {
+    ...edition, id: 'reserve-gestures', title: 'Reserve studies', status: 'draft', placements: [],
+    artworks: Array.from({ length: 14 }, (_, index) => ({
+      ...edition.artworks[index % edition.artworks.length], id: 'study-' + index, title: 'Study ' + (index + 1),
+    })),
+  }
+}
+
+test('an artist can choose the gallery on the first screen of a new exhibition', async ({ page }) => {
+  await page.goto('/')
+  await page.getByRole('button', { name: 'Create exhibition', exact: true }).first().click()
+  const room = page.getByLabel('Gallery room')
+  await expect(room.locator('option')).toHaveText(['Dulwich Gallery', 'Light Hall', 'Garden Salon'])
+  await room.selectOption({ label: 'Light Hall' })
+  await page.reload()
+  await expect(room).toHaveValue('light-hall')
+  await expect(page.locator('[data-gallery-room="light-hall"]')).toBeVisible()
+  await page.getByRole('button', { name: 'Start exhibition' }).click()
+  await expect(page.getByRole('button', { name: 'Photography' })).toBeVisible()
+})
+
+test('a four-work desktop reserve fits on screen and stays interactive after losing WebGL', async ({ page }) => {
+  const draft = reserveDraft()
+  draft.artworks = draft.artworks.slice(0, 4)
+  await saveCopies(page, [draft])
+  await page.goto('/storage')
+  const collection = page.getByRole('group', { name: 'Artwork collection' })
+  await expect(collection).toHaveAttribute('data-collection-renderer', 'webgl')
+  const works = collection.getByRole('button', { name: /^Inspect / })
+  await expect(works).toHaveCount(4)
+  for (const work of await works.all()) await expect(work).toBeInViewport({ ratio: .99 })
+
+  await collection.locator('canvas').evaluate(canvas =>
+    (canvas as HTMLCanvasElement).getContext('webgl2')!.getExtension('WEBGL_lose_context')!.loseContext())
+  await expect(collection).toHaveAttribute('data-collection-renderer', '2d')
+  const third = works.nth(2)
+  await third.focus()
+  const frame = third.locator('img')
+  await expect(frame).toBeVisible()
+  const normal = await frame.evaluate(img => getComputedStyle(img.parentElement!).transform)
+  await third.press('Shift+ArrowLeft')
+  await expect.poll(() => frame.evaluate(img => getComputedStyle(img.parentElement!).transform)).not.toBe(normal)
+  await third.press('Enter')
+  await expect(page.getByRole('heading', { name: 'Study 3' })).toBeVisible()
+})
+
+test('the studio reserve turns a work before inspection and scrolls through a long collection', async ({ page }) => {
+  const draft = reserveDraft()
+  await saveCopies(page, [draft])
+  await page.evaluate(id => localStorage.setItem('artsocial.studio.v1.' + id,
+    JSON.stringify({ stage: 'storage', surface: 'north', media: ['painting'] })), draft.id)
+  await page.goto('/studio/' + draft.id)
+  const collection = page.getByRole('group', { name: 'Artwork collection' })
+  await expect(collection).toHaveAttribute('data-collection-renderer', 'webgl')
+  const first = collection.getByRole('button', { name: 'Inspect Study 1 from Reserve studies', exact: true })
+  await expect(first).toBeInViewport()
+  await page.waitForLoadState('networkidle')
+  const box = (await first.boundingBox())!
+  const x = Math.round(box.x + box.width / 2), y = Math.round(box.y + box.height / 2)
+  const sample = () => page.screenshot({ clip: { x: x - 32, y: y - 28, width: 64, height: 56 } })
+  const inclined = await sample()
+  await page.mouse.move(x, y)
+  await expect.poll(async () => !(await sample()).equals(inclined)).toBe(true)
+  const facing = await sample()
+  await page.mouse.down()
+  await page.mouse.move(x + 104, y + 19, { steps: 10 })
+  await expect.poll(async () => !(await sample()).equals(facing)).toBe(true)
+  await page.mouse.up()
+  await expect(page.getByRole('heading', { name: 'Artwork storage' })).toBeVisible()
+  await expect(first).toBeFocused()
+  const draftBytes = await page.evaluate(id => localStorage.getItem('artsocial.draft.v1.' + id), draft.id)
+  expect(JSON.parse(draftBytes!).artworks).toEqual(draft.artworks)
+
+  // Scroll on the floor. A large collection should reveal more works without shrinking them.
+  const viewport = (await collection.boundingBox())!
+  await page.mouse.move(viewport.x + viewport.width / 2, viewport.y + viewport.height * .80)
+  await page.mouse.wheel(0, 1750)
+  await expect(first).not.toBeInViewport()
+  await page.keyboard.press('End')
+  const last = collection.getByRole('button', { name: 'Inspect Study 14 from Reserve studies', exact: true })
+  await expect(last).toBeFocused()
+  await expect(last).toBeInViewport({ ratio: .6 })
+  await last.press('Shift+ArrowLeft')
+  await expect(last).toBeFocused()
+  await last.press('Enter')
+  await expect(page.getByRole('heading', { name: 'Study 14' })).toBeVisible()
+  await page.getByRole('button', { name: 'All artworks', exact: true }).click()
+  await expect(last).toBeFocused()
+  await expect(last).toBeInViewport({ ratio: .6 })
+})
+
+test('a touch drag rotates a work, a swipe on the floor browses, and a tap opens the work', async ({ browser, baseURL }) => {
+  const context = await browser.newContext({ baseURL, viewport: { width: 414, height: 860 }, isMobile: true, hasTouch: true, reducedMotion: 'reduce' })
+  try {
+    const page = await context.newPage()
+    await saveCopies(page, [reserveDraft()])
+    await page.getByRole('button', { name: 'Your Storage', exact: true }).tap()
+    const collection = page.getByRole('group', { name: 'Artwork collection' })
+    await expect(collection).toHaveAttribute('data-collection-renderer', 'webgl')
+    const first = collection.getByRole('button', { name: 'Inspect Study 1 from Reserve studies', exact: true })
+    await page.waitForLoadState('networkidle')
+    const initial = (await first.boundingBox())!
+    const cdp = await context.newCDPSession(page)
+    async function swipe(startX: number, y: number, endX: number) {
+      await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x: startX, y }] })
+      for (let step = 1; step <= 8; step++) {
+        await cdp.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [{ x: startX + (endX - startX) * step / 8, y }] })
+      }
+      await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] })
+    }
+    const x = initial.x + initial.width / 2, y = initial.y + initial.height / 2
+    const sample = () => page.screenshot({ clip: { x: Math.round(x) - 22, y: Math.round(y) - 24, width: 44, height: 48 } })
+    const inclined = await sample()
+    const scrollPosition = () => collection.locator('.as-collection-picks').evaluate(el => el.scrollLeft)
+    const atRest = await scrollPosition()
+    await swipe(x, y, Math.min(x + 90, 405))
+    await expect(page.getByRole('heading', { name: 'Artwork storage' })).toBeVisible()
+    expect(await scrollPosition()).toBe(atRest)
+    await expect.poll(async () => !(await sample()).equals(inclined)).toBe(true)
+    const stage = (await collection.boundingBox())!
+    const groundY = stage.y + stage.height * .79
+    for (let i = 0; i < 3; i++) await swipe(350, groundY, 52)
+    await expect(first).not.toBeInViewport()
+    const name = await collection.getByRole('button', { name: /^Inspect / }).evaluateAll(elements => {
+      return elements.find(element => {
+        const b = element.getBoundingClientRect(), x = b.x + b.width / 2, y = b.y + b.height / 2
+        return b.width > 0 && x > 20 && x < window.innerWidth - 20 && element.contains(document.elementFromPoint(x, y))
+      })?.getAttribute('aria-label')
+    })
+    expect(name).toMatch(/^Inspect Study \d+ from Reserve studies$/)
+    await collection.getByRole('button', { name: name!, exact: true }).tap()
+    await expect(page.getByRole('heading', { name: name!.split(' from ')[0].slice(8) })).toBeVisible()
+    await expect(page.getByRole('button', { name: 'Edit artwork' })).toHaveCount(0)
+  } finally { await context.close() }
+})
+
 test('the private reserve shows every work, opens its owning exhibition, and saves privately', async ({ page }) => {
   const [first, second] = catalogue[0].artworks
   const local: Exhibition = { ...catalogue[0], id: 'my-river', title: 'River studies', status: 'draft',
@@ -67,6 +205,12 @@ test('the two public editions enter different 3D rooms on a landscape phone', as
     const page = await context.newPage()
     const errors: string[] = []
     page.on('pageerror', error => errors.push(error.message))
+    page.on('console', message => {
+      if (message.type() === 'error' && /webgl|shader/i.test(message.text())) errors.push(message.text())
+    })
+    page.on('response', response => {
+      if (new URL(response.url()).pathname.startsWith('/gallery/') && response.status() >= 400) errors.push(response.url())
+    })
     const root = String(test.info().project.use.baseURL)
     for (const [slug, room] of [['the-shape-of-light', 'light-hall'], ['studies-in-stillness', 'salon']]) {
       await page.goto(root + '/visit/' + slug)
@@ -74,6 +218,7 @@ test('the two public editions enter different 3D rooms on a landscape phone', as
       await expect(scene).toHaveAttribute('data-gallery-room', room)
       await expect(scene).toHaveAttribute('data-gallery-renderer', 'webgl')
       await page.getByRole('button', { name: 'Enter gallery' }).tap()
+      await expect(page.getByText('Loading gallery…')).toBeHidden()
       await expect(page.getByRole('button', { name: 'Move forward' })).toBeVisible()
       await page.getByRole('button', { name: /Works \d/ }).tap()
       await expect(page.getByRole('heading', { name: 'Exhibition works' })).toBeVisible()

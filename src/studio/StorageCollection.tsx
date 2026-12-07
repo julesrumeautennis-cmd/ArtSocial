@@ -1,64 +1,11 @@
-import { useEffect, useMemo, useRef, useState, type KeyboardEvent, type ReactNode } from 'react'
+import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { ArrowLeft, ArrowRight } from 'lucide-react'
 import type { Artwork, Exhibition, RoomVersion } from '../core/types'
 import Gallery from '../gallery/Gallery'
 import ArtworkReview from './ArtworkReview'
 import { formatDimension, mediaNames, mediaTypes, type SaveChanges } from './shared'
-import { storageScene } from './storageScene'
+import CollectionRail from './CollectionRail'
 import './storage.css'
-
-type Entry = { key: string; artwork: Artwork; exhibition: Exhibition }
-
-function CollectionView({ entries, onInspect, returnTo }: { entries: Entry[]; onInspect: (key: string) => void; returnTo: string }) {
-  const canvas = useRef<HTMLCanvasElement>(null)
-  const buttons = useRef(new Map<string, HTMLButtonElement>())
-  const [active, setActive] = useState(returnTo || entries[0]?.key)
-  const columns = useRef(1)
-  const [fallback, setFallback] = useState(false)
-  useEffect(() => {
-    buttons.current.get(returnTo)?.focus({ preventScroll: true })
-  }, [returnTo])
-  useEffect(() => {
-    const element = canvas.current
-    if (!element || fallback) return
-    function lost(event: Event) { event.preventDefault(); setFallback(true) }
-    element.addEventListener('webglcontextlost', lost)
-    let dispose: (() => void) | undefined
-    try {
-      dispose = storageScene(element, entries.map(entry => entry.artwork), (index, bounds) => {
-        const button = buttons.current.get(entries[index].key)
-        columns.current = bounds.columns
-        if (button) Object.assign(button.style, { left: bounds.left + '%', top: bounds.top + '%', width: bounds.width + '%', height: bounds.height + '%' })
-      })
-    } catch { setFallback(true) }
-    return () => { element.removeEventListener('webglcontextlost', lost); dispose?.() }
-  }, [entries, fallback])
-  function nextWork(event: KeyboardEvent<HTMLButtonElement>, index: number) {
-    const perRow = fallback
-      ? getComputedStyle(event.currentTarget.parentElement!).gridTemplateColumns.split(' ').length : columns.current
-    const moves: Record<string, number> = {
-      ArrowRight: index + 1, ArrowLeft: index - 1,
-      ArrowDown: index + perRow, ArrowUp: index - perRow, Home: 0, End: entries.length - 1,
-    }
-    if (!(event.key in moves)) return
-    event.preventDefault()
-    buttons.current.get(entries[Math.max(0, Math.min(entries.length - 1, moves[event.key]))].key)?.focus()
-  }
-  return <div className={'as-collection-scene' + (fallback ? ' as-collection-flat' : '')} role="group" aria-label="Artwork collection" aria-description="Use the arrow keys to choose a work and Enter to inspect." data-collection-renderer={fallback ? '2d' : 'webgl'}>
-    {!fallback && <canvas ref={canvas} aria-hidden="true" />}
-    <div className="as-collection-picks">
-      {entries.map(({ key, artwork, exhibition }, index) => <button key={key} tabIndex={active === key ? 0 : -1}
-        onFocus={() => setActive(key)} onKeyDown={event => nextWork(event, index)} ref={el => {
-        if (el) buttons.current.set(key, el)
-        else buttons.current.delete(key)
-      }} aria-label={'Inspect ' + (artwork.title || 'Untitled artwork') + ' from ' + (exhibition.title || 'Untitled exhibition')}
-        onClick={() => onInspect(key)}>
-        {fallback && <img src={artwork.image || artwork.views?.[0]} alt="" loading="lazy" />}
-        <span>{artwork.title || 'Untitled artwork'}</span>
-      </button>)}
-    </div>
-  </div>
-}
 
 // Keep the reference view in place while the artist types. The inspector opens
 // the current working copy after the form closes.
@@ -126,13 +73,13 @@ export default function StorageCollection({ exhibitions, onSave, canEdit, onBusy
       {exhibition && artwork ? <>
         <Gallery key={exhibition.id} mode="storage" artworks={exhibition.artworks} placements={exhibition.placements} roomVersion={exhibition.roomVersion} activeArtworkId={artwork.id} />
         <div className="as-room-bar"><button className="as-chip" autoFocus onClick={collection}><ArrowLeft size={15} /> All artworks</button></div>
-      </> : <CollectionView entries={entries} onInspect={inspect} returnTo={last} />}
+      </> : <CollectionRail entries={entries} onInspect={inspect} returnTo={last} />}
     </div>
     <section className="as-storage-card">
       <div className="as-storage-work" aria-live="polite">
         <h1>{artwork ? artwork.title || 'Untitled artwork' : 'Artwork storage'}</h1>
         <p className="as-note">{artwork ? [mediaNames[artwork.medium], dimensions, multiple && exhibition?.title].filter(Boolean).join(' · ')
-          : entries.length + (entries.length === 1 ? ' artwork' : ' artworks') + ' · Select a work to inspect it.'}</p>
+          : entries.length + (entries.length === 1 ? ' artwork' : ' artworks')}</p>
       </div>
       <label className="as-choose-work">Inspect artwork<select aria-label="Inspect artwork" value={selected ? multiple ? key : artwork?.id : ''}
         onChange={event => {

@@ -3,20 +3,35 @@ import type { Artwork } from '../core/types'
 import { buildWorks } from '../gallery/works'
 import { disposeObject } from '../gallery/space'
 
-type Bounds = { left: number; top: number; width: number; height: number; columns: number }
-const tilt = .37
+export const storageTilt = .19
+const tilt = storageTilt
 const rise = Math.sin(tilt)
 const run = Math.cos(tilt)
+export const maxStoragePitch = .57
 
-function envelope(work: Artwork) {
+export function envelope(work: Artwork) {
   const aspect = work.imageAspect || (work.width > 0 && work.height > 0 ? work.width / work.height : 1)
   const w = work.width > 0 ? work.width : work.height > 0 ? work.height * aspect : 70 * Math.min(1, aspect)
   const h = work.height > 0 ? work.height : w / aspect
-  // Compress size differences in the contact sheet while preserving each measured aspect.
+  // Keep small works legible on the rail while preserving each measured aspect.
   const long = Math.max(w, h)
   const scale = THREE.MathUtils.clamp(Math.sqrt(long / 75), .62, 1.48) / long
-  const d = work.medium === 'sculpture' ? (work.depth || w * .65) * scale : (work.depth || 2.7) * scale
-  return { w: w * scale, h: h * scale, d: Math.min(d, 1.5) }
+  const sculpture = work.medium === 'sculpture'
+  const width = w * scale, height = h * scale
+  const depth = Math.min((work.depth || (sculpture ? w * .65 : 2.7)) * scale, 1.5)
+  const bottom = sculpture ? .105 : .14
+  // The sensor covers the work's swept projection in this orthographic view.
+  // Its size stays fixed while the piece turns underneath a stationary pointer.
+  const depthAngle = Math.min(maxStoragePitch, Math.atan2(height, depth))
+  const heightAngle = Math.min(maxStoragePitch, Math.atan2(depth, height))
+  const sweptDepth = depth * Math.cos(depthAngle) + height * Math.sin(depthAngle)
+  const sweptHeight = height * Math.cos(heightAngle) + depth * Math.sin(heightAngle)
+  const diameter = Math.hypot(width, sweptDepth)
+  const pickWidth = sculpture ? Math.max(diameter, width + .12) : diameter
+  const pickTop = (bottom + sweptHeight) * run + diameter * rise / 2
+  const workBase = bottom * run - diameter * rise / 2
+  const pickBase = sculpture ? Math.min(workBase, -(depth + .12) * rise / 2) : workBase
+  return { w: width, h: height, d: depth, bottom, pickWidth, pickTop, pickBase }
 }
 
 function shadowTexture() {
@@ -63,13 +78,25 @@ function plasterSurface(wall: boolean) {
   return material
 }
 
-export function storageScene(canvas: HTMLCanvasElement, works: Artwork[], position: (index: number, box: Bounds) => void) {
+export function railSize(width: number, height: number, count: number, turningSpan: number) {
+  // A short desktop collection can share the room without shrinking the works into thumbnails.
+  const fits = count === 1 || (width >= 900 && width / count >= 270)
+  const step = fits ? Math.min(620, width / count) : Math.min(620, width * (width < 680 ? .79 : .42))
+  const lead = fits ? (width - (count - 1) * step) / 2 : Math.max(step * .54, width * .36)
+  const unit = Math.min(step * .62, height * .40, step * .90 / turningSpan)
+  return { width, height, step, lead, unit, baseline: height * .56 + unit * .34,
+    span: fits ? width : Math.max(width, lead * 2 + (count - 1) * step) }
+}
+
+type RailSize = ReturnType<typeof railSize>
+export const restingYaw = -.63
+
+export function storageScene(canvas: HTMLCanvasElement, works: Artwork[]) {
   const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: false, powerPreference: 'low-power' })
   renderer.setPixelRatio(Math.min(devicePixelRatio || 1, 1.75))
   const scene = new THREE.Scene()
   scene.background = new THREE.Color(0xfbfaf7)
   const camera = new THREE.OrthographicCamera(-1, 1, 1, -1, .01, 4000)
-  const manager = new THREE.LoadingManager()
   let alive = true
   let frame = 0
   const render = () => {
@@ -83,10 +110,7 @@ export function storageScene(canvas: HTMLCanvasElement, works: Artwork[], positi
 
   const unitBox = new THREE.BoxGeometry(1, 1, 1)
   const plane = new THREE.PlaneGeometry(1, 1)
-  const paintedEdge = new THREE.MeshStandardMaterial({ color: 0x88765c, roughness: .9 })
-  const photoEdge = new THREE.MeshStandardMaterial({ color: 0x524f46, roughness: .78 })
   const plaster = new THREE.MeshStandardMaterial({ color: 0xdbd9d1, roughness: 1 })
-  const paper = new THREE.MeshBasicMaterial({ color: 0xf9f7ef })
   const shadow = new THREE.MeshBasicMaterial({ map: shadowTexture(), transparent: true, opacity: .45, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -1 })
   const floor = new THREE.Mesh(plane, plasterSurface(false))
   floor.rotation.x = -Math.PI / 2
@@ -110,100 +134,88 @@ export function storageScene(canvas: HTMLCanvasElement, works: Artwork[], positi
   shell.rotation.y = -.065
   scene.add(shell)
 
-  const thumbnails = new Map<string, { mesh: THREE.Mesh<THREE.PlaneGeometry, THREE.MeshBasicMaterial>; width: number; height: number }[]>()
-  // Keep a bounded number of meshes in memory across the entire private collection.
-  let remainingModels = 6
-  const pieces = works.map(work => {
-    const { w, h, d } = envelope(work)
-    const group = new THREE.Group()
-    scene.add(group)
+  function loadPiece(index: number) {
+    const work = works[index]
+    const { w, h, d, bottom } = envelope(work)
     const sculpture = work.medium === 'sculpture'
-    const bottom = sculpture ? .14 : .13
+    const group = new THREE.Group()
+    const pivot = new THREE.Group()
+    const manager = new THREE.LoadingManager()
+    let live = true
+    const preview = { ...work, width: w * 100, height: h * 100, depth: d * 100 }
+    const { group: model } = buildWorks({ mode: 'storage', artworks: [preview], placements: [], activeArtworkId: work.id },
+      { manager, textureLimit: 1536, anisotropy: Math.min(8, renderer.capabilities.getMaxAnisotropy()),
+        alive: () => alive && live, invalidate: render, error: render, study: render })
+    model.position.set(0, -h / 2, sculpture ? 0 : -d / 2)
+    pivot.add(model)
+    pivot.position.y = bottom + h / 2
+    group.add(pivot)
     if (sculpture) {
       const plinth = new THREE.Mesh(unitBox, plaster)
-      plinth.scale.set(w + .09, bottom, d + .09)
+      plinth.scale.set(w + .12, bottom, d + .12)
       plinth.position.y = bottom / 2
       group.add(plinth)
     }
-    if (sculpture && remainingModels > 0) {
-      remainingModels--
-      const preview = { ...work, width: w * 100, height: h * 100, depth: d * 100 }
-      const { group: study } = buildWorks({ mode: 'storage', activeArtworkId: work.id, artworks: [preview], placements: [] },
-        { manager, textureLimit: 448, anisotropy: 2, alive: () => alive, invalidate: render, error: render, study: render })
-      study.position.y = bottom
-      group.add(study)
-    } else {
-      const depth = sculpture ? .015 : Math.max(.023, d)
-      const edge = work.medium === 'photograph' ? photoEdge : paintedEdge
-      const back = new THREE.Mesh(unitBox, sculpture ? plaster : edge)
-      back.scale.set(w, h, depth)
-      back.position.y = bottom + h / 2
-      group.add(back)
-      const border = Math.min(w, h) * (work.medium === 'photograph' ? .045 : .009)
-      const mat = new THREE.Mesh(plane, paper)
-      mat.scale.set(w * .991, h * .991, 1)
-      mat.position.set(0, back.position.y, depth / 2 + .0001)
-      group.add(mat)
-      const art = new THREE.Mesh(plane, new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, polygonOffset: true, polygonOffsetFactor: -2 }))
-      art.visible = false
-      art.position.copy(mat.position); art.position.z += .0001
-      group.add(art)
-      const url = work.image || work.views?.[0]
-      if (url) {
-        const list = thumbnails.get(url) || []
-        list.push({ mesh: art, width: w - border * 2, height: h - border * 2 })
-        thumbnails.set(url, list)
-      }
-    }
-    // A broad cast shadow and a shorter contact shadow anchor the lifted frame or plinth.
+    const shades = new THREE.Group()
     for (const cast of [false, true]) {
       const shade = new THREE.Mesh(plane, shadow)
       shade.rotation.x = -Math.PI / 2
       shade.scale.set(w * (cast ? 1.58 : 1.24) + .16, d + (cast ? .85 : .34), 1)
-      shade.position.set(cast ? .12 + h * .08 : .025, cast ? .001 : .002, cast ? -.07 - h * .10 : -.01)
-      group.add(shade)
+      shade.position.set(cast ? .12 + h * .08 : .025, cast ? .001 : .002, cast ? -.07 - h * .1 : -.01)
+      shades.add(shade)
     }
-    return { group, w: w + (sculpture ? .09 : 0), h: h + bottom, d: d + .09 }
-  })
+    group.add(shades)
+    scene.add(group)
+    function rotate(yaw: number, pitch: number) {
+      pivot.rotation.set(pitch, yaw, 0, 'YXZ')
+      // A wide or deep work needs extra clearance when tipped towards the floor.
+      pivot.position.y = bottom + Math.max(h / 2, (h * Math.cos(pitch) + d * Math.abs(Math.sin(pitch))) / 2)
+      shades.rotation.y = yaw
+      render()
+    }
+    rotate(restingYaw, 0)
+    return { group, rotate, release() {
+      live = false
+      // Three coalesces requests for identical originals across works. The liveness check
+      // discards this instance when a shared request finishes.
+      scene.remove(group)
+      // The floor, plinths and shadows share materials. Only the loaded work owns its geometry here.
+      disposeObject(model)
+    } }
+  }
 
-  function layout() {
-    const { width, height } = canvas.getBoundingClientRect()
-    if (!width || !height) return
-    const aspect = width / height
-    const cellW = pieces.reduce((max, p) => Math.max(max, p.w + .44), 1.05)
-    const cellH = pieces.reduce((max, p) => Math.max(max, p.h * run + p.d * rise + .39), 1)
-    // Choose the row count that gives the largest readable projection at this viewport.
-    let columns = 1, best = Infinity
-    for (let c = 1; c <= pieces.length; c++) {
-      const span = Math.max(c * cellW / aspect, Math.ceil(pieces.length / c) * cellH)
-      if (span < best) { best = span; columns = c }
+  const pieces = new Map<number, ReturnType<typeof loadPiece>>()
+  let layout: RailSize
+  function scroll(left: number) {
+    if (!layout || !layout.unit) return
+    const { width, height, lead, step, unit, baseline } = layout
+    const x = (left + width / 2) / unit
+    const y = (baseline - height / 2) / (unit * run)
+    camera.position.set(x, y + 15 * rise, 15 * run)
+    camera.lookAt(x, y, 0)
+    shell.position.x = x
+    // Keep only the visible stretch and one neighbouring work at either end resident.
+    const first = Math.max(0, Math.floor((left - lead) / step) - 1)
+    const last = Math.min(works.length - 1, Math.ceil((left + width - lead) / step) + 1)
+    for (const [index, piece] of pieces) {
+      if (index < first || index > last) { piece.release(); pieces.delete(index) }
     }
-    const rows = Math.ceil(pieces.length / columns)
-    const viewH = Math.max(rows * cellH * 1.09, columns * cellW / aspect * 1.08, 2.05)
-    const viewW = viewH * aspect
-    const centerY = .55
-    const cameraDistance = Math.max(viewH, viewW, rows * cellH / rise) * 2 + 10
-    camera.far = cameraDistance * 3
-    camera.position.set(0, centerY + cameraDistance * rise, cameraDistance * run)
-    camera.lookAt(0, centerY, 0)
+    for (let index = first; index <= last; index++) {
+      if (!pieces.has(index)) pieces.set(index, loadPiece(index))
+      pieces.get(index)!.group.position.x = (lead + index * step) / unit
+    }
+    render()
+  }
+  function resize(next: RailSize, left: number) {
+    layout = next
+    const { width, height, unit } = next
+    if (!unit) return
+    const viewW = width / unit, viewH = height / unit
     camera.left = -viewW / 2; camera.right = viewW / 2
     camera.top = viewH / 2; camera.bottom = -viewH / 2
+    camera.far = 80
     camera.updateProjectionMatrix()
-    camera.updateMatrixWorld()
-    pieces.forEach(({ group, w, h, d }, i) => {
-      const row = Math.floor(i / columns)
-      const rowLength = Math.min(columns, pieces.length - row * columns)
-      group.position.set((i % columns - (rowLength - 1) / 2) * cellW, 0, (row - (rows - 1) / 2) * cellH / rise)
-      group.rotation.y = -.15 + .047 * ((i * 7) % 4)
-      group.updateMatrixWorld(true)
-      const bounds = new THREE.Box2()
-      for (const x of [-w / 2, w / 2]) for (const y of [0, h]) for (const z of [-d / 2, d / 2]) {
-        const point = new THREE.Vector3(x, y, z).applyMatrix4(group.matrixWorld).project(camera)
-        bounds.expandByPoint(new THREE.Vector2((point.x + 1) * 50, (1 - point.y) * 50))
-      }
-      position(i, { left: bounds.min.x, top: bounds.min.y, width: bounds.max.x - bounds.min.x, height: bounds.max.y - bounds.min.y, columns })
-    })
-    const backZ = Math.min(-.6, (centerY * -run - viewH * .39) / rise)
+    const backZ = -(next.baseline - height * .23) / (unit * rise)
     const floorDepth = viewH / rise * 2 + 8
     floor.scale.set(viewW * 2 + 8, floorDepth, 1)
     floor.position.z = backZ + floorDepth / 2
@@ -213,48 +225,20 @@ export function storageScene(canvas: HTMLCanvasElement, works: Artwork[], positi
     band.scale.set(floor.scale.x, bandDepth, 1)
     band.position.set(0, .0003, backZ + bandDepth / 2)
     renderer.setSize(width, height, false)
-    render()
+    scroll(left)
   }
-  const observer = new ResizeObserver(layout)
-  observer.observe(canvas)
-  layout()
-
-  const queue = thumbnails.entries()
-  const resolution = Math.min(768, Math.max(96, Math.floor(Math.sqrt(8000000 / Math.max(1, thumbnails.size)))))
-  async function loadNext() {
-    for (let entry = queue.next(); alive && !entry.done; entry = queue.next()) {
-      const [url, uses] = entry.value
-      const img = new Image()
-      img.crossOrigin = 'anonymous'; img.src = url
-      try {
-        await img.decode()
-        if (!alive) return
-        const factor = Math.min(1, resolution / Math.max(img.naturalWidth, img.naturalHeight))
-        const tile = document.createElement('canvas')
-        tile.width = Math.max(1, Math.round(img.naturalWidth * factor))
-        tile.height = Math.max(1, Math.round(img.naturalHeight * factor))
-        const context = tile.getContext('2d')!
-        context.imageSmoothingQuality = 'high'
-        context.drawImage(img, 0, 0, tile.width, tile.height)
-        const map = new THREE.CanvasTexture(tile)
-        map.colorSpace = THREE.SRGBColorSpace
-        map.anisotropy = Math.min(4, renderer.capabilities.getMaxAnisotropy())
-        const aspect = img.naturalWidth / img.naturalHeight
-        for (const { mesh, width, height } of uses) {
-          mesh.scale.set(Math.min(width, height * aspect), Math.min(height, width / aspect), 1)
-          mesh.material.map = map; mesh.material.needsUpdate = true; mesh.visible = true
-        }
-        render()
-      } catch { /* Keep the measured mount selectable when an original is unavailable. */ }
-    }
-  }
-  for (let i = 0; i < 4; i++) void loadNext()
-  return () => {
-    alive = false
-    observer.disconnect()
-    cancelAnimationFrame(frame)
-    disposeObject(scene)
-    renderer.dispose()
-    renderer.forceContextLoss()
+  return {
+    scroll, resize,
+    rotate(index: number, yaw: number, pitch: number) { pieces.get(index)?.rotate(yaw, pitch) },
+    dispose() {
+      alive = false
+      cancelAnimationFrame(frame)
+      for (const piece of pieces.values()) piece.release()
+      pieces.clear()
+      disposeObject(scene)
+      unitBox.dispose(); plaster.dispose(); shadow.map?.dispose(); shadow.dispose()
+      renderer.dispose()
+      renderer.forceContextLoss()
+    },
   }
 }

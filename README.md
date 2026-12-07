@@ -15,7 +15,7 @@ npm ci
 npm run dev
 ```
 
-Open the local or network URL printed by Vite. A phone on the same Wi-Fi can visit the Mac's network URL. A visitor's link needs a host reachable from that visitor. Open **Create exhibition** on the home dashboard to start a private draft. Choose an artwork medium, upload images, review each work, open storage, then select a wall or floor and arrange the show. Use **Exhibition details** to name and publish it. **Copy exhibition link** in the visit provides the visitor URL.
+Open the local or network URL printed by Vite. A phone on the same Wi-Fi can visit the Mac's network URL. A visitor's link needs a host reachable from that visitor. Open **Create exhibition** on the home dashboard and choose a **Gallery room**. Select an artwork medium, upload images, review each work, open storage, then select a wall or floor and arrange the show. Use **Exhibition details** to name and publish it. **Copy exhibition link** in the visit provides the visitor URL.
 
 ```sh
 npm run build
@@ -30,7 +30,7 @@ The hosted site serves Vite assets and a Node function from one origin. Connect 
 
 ## Fidelity
 
-Open **Profile → Your Storage** to see all your works together, including pieces outside a published show. Select any work to inspect it, or edit its record on a computer. The studio reserve shows the current exhibition’s collection.
+Open **Profile → Your Storage** to browse all your works, including pieces outside a published show. The studio reserve shows the current exhibition’s collection. Scroll or drag the floor to browse. Hover over a work to see it face-on, drag it to turn it, or click to inspect it. On a touchscreen, drag a work to turn it and tap to inspect. On a computer, you can edit its record from the inspection.
 
 Photos and paintings start with a 70 cm long side. Change either dimension to resize the whole frame proportionally. Drag works from the library onto a wall, then drag them directly on the wall to adjust the hang. Open **Position** for precise coordinates. Under **Text**, choose **Add museum label** for a 30 × 18 cm glass plaque beside the selected work, or **Draw label** to set its size on the wall. Visitors can tap a plaque to read it. Choose Light Hall, Garden Salon or Dulwich Gallery in the studio. Dulwich follows the museum’s axial plan. [Architect’s drawing](https://collections.soane.org/ARC15718)
 
