@@ -15,7 +15,7 @@
       "file_type": "concept",
       "source_file": "docs/architecture.md",
       "source_location": "First release",
-      "summary": "Profile and Studio share a horizontal reserve of local works at three-quarter angles. Hover or focus fronts a work, dragging it rotates it, and swiping the floor or scrolling browses the collection. Inspecting or editing uses the owning exhibition copy.",
+      "summary": "Profile and Studio share a responsive grid of works at three-quarter angles. Hover or focus fronts a work, dragging it rotates it, and vertical scrolling reveals additional rows. Inspecting or editing uses the owning exhibition copy.",
       "implementation": "src/studio/StorageCollection.tsx"
     },
     {
@@ -24,7 +24,7 @@
       "file_type": "concept",
       "source_file": "docs/architecture.md",
       "source_location": "First release",
-      "summary": "The library precedes the surface selector and collapsed Text and Position controls. Installed works and labels can be dragged in place.",
+      "summary": "The library lists works and their installation status. Selecting a work reveals its measurements. Installed works and labels can be dragged in place.",
       "implementation": "src/studio/LayoutEditor.tsx"
     },
     {

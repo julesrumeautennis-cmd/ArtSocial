@@ -15,7 +15,7 @@ npm ci
 npm run dev
 ```
 
-For accounts, set `VITE_SUPABASE_URL` and `VITE_SUPABASE_PUBLISHABLE_KEY` in an ignored `.env.local` for the site’s Supabase project. The local server and Vercel expose these two public settings through `/account-config.js`. Apply the repository migrations to that project and deploy the `artsocial-register` Edge Function with JWT verification disabled, as specified in `supabase/config.toml`. The registration function reserves a single-use login alias and provisions the username/password account. A database trigger requires this reservation for every new Auth account. Existing artists can change their password from Profile. Visitors can open public exhibition links without an account.
+For accounts, set `VITE_SUPABASE_URL` and `VITE_SUPABASE_PUBLISHABLE_KEY` in an ignored `.env.local` for the site’s Supabase project. The local server and Vercel expose these two public settings through `/account-config.js`. Apply the repository migrations to that project and deploy the `artsocial-register` Edge Function with JWT verification disabled, as specified in `supabase/config.toml`. The registration function reserves a single-use login alias and provisions the username/password account. A database trigger requires this reservation for every new Auth account. Visitors can open public exhibition links without an account.
 
 Open the local or network URL printed by Vite. A phone on the same Wi-Fi can visit the Mac's network URL. A visitor's link needs a host reachable from that visitor. Sign in or create a username and password, then open **Create exhibition** on the home dashboard and choose a **Gallery room**. Select an artwork medium, upload images, review each work, open storage, then select a wall or floor and arrange the show. Use **Exhibition details** to name and publish it. **Copy exhibition link** in the visit provides the visitor URL.
 
@@ -32,7 +32,7 @@ The hosted site serves Vite assets and a Node function from one origin. Connect 
 
 ## Fidelity
 
-Open **Profile → Your Storage** to browse all your works, including pieces outside a published show. The studio reserve shows the current exhibition’s collection. Scroll or drag the floor to browse. Hover over a work to see it face-on, drag it to turn it, or click to inspect it. On a touchscreen, drag a work to turn it and tap to inspect. On a computer, you can edit its record from the inspection.
+Open **Profile → Your Storage** to browse all your works, including pieces outside a published show. The studio reserve shows the current exhibition’s collection. Works appear together in rows. Scroll down to browse a larger collection. Hover over a work to see it face-on, drag it to turn it, or click to inspect it. On a touchscreen, drag a work to turn it and tap to inspect. On a computer, you can edit its record from the inspection.
 
 Photos and paintings start with a 70 cm long side. Change either dimension to resize the whole frame proportionally. Drag works from the library onto a wall, then drag them directly on the wall to adjust the hang. Open **Position** for precise coordinates. Under **Text**, choose **Add museum label** for a 30 × 18 cm glass plaque beside the selected work, or **Draw label** to set its size on the wall. Visitors can tap a plaque to read it. Choose Light Hall, Garden Salon or Dulwich Gallery in the studio. Dulwich follows the museum’s axial plan. [Architect’s drawing](https://collections.soane.org/ARC15718)
 

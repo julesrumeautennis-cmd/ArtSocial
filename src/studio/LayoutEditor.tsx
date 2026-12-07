@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import { ArrowLeft, ArrowRight, Eye, GripVertical, Minus, Plus, Type, X } from 'lucide-react'
+import { ArrowLeft, ArrowRight, ChevronDown, Eye, Info, Type, X } from 'lucide-react'
 import Gallery from '../gallery/Gallery'
 import { DEFAULT_LABEL_SIZE, suggestLabelPosition, surfaceSize, validatePlacement } from '../core/layout'
 import { ITEM_MIME, WALLS, type Artwork, type Exhibition, type Placement, type Surface } from '../core/types'
@@ -30,6 +30,37 @@ function center(surface: Surface): [number, number] {
 
 type LabelBox = { id: string; x: string; y: string; width: string; height: string; text: string }
 
+function LibraryHelp() {
+  const [open, setOpen] = useState(false)
+  const [pinned, setPinned] = useState(false)
+  const help = useRef<HTMLDivElement>(null)
+  function close() {
+    setOpen(false)
+    setPinned(false)
+  }
+  useEffect(() => {
+    if (!open) return
+    function outside(event: PointerEvent) {
+      if (event.target instanceof Node && !help.current?.contains(event.target)) close()
+    }
+    function escape(event: KeyboardEvent) {
+      if (event.key === 'Escape') close()
+    }
+    document.addEventListener('pointerdown', outside)
+    document.addEventListener('keydown', escape)
+    return () => {
+      document.removeEventListener('pointerdown', outside)
+      document.removeEventListener('keydown', escape)
+    }
+  }, [open])
+  return <div ref={help} className="as-library-help" onPointerEnter={e => { if (e.pointerType === 'mouse') setOpen(true) }}
+    onPointerLeave={() => { if (!pinned && !help.current?.contains(document.activeElement)) close() }} onBlur={close}>
+    <button type="button" className="as-icon" aria-label="Library help" aria-expanded={open} aria-controls="as-library-tip" aria-describedby={open ? "as-library-tip" : undefined}
+      onFocus={() => setOpen(true)} onClick={() => { if (pinned) close(); else { setPinned(true); setOpen(true) } }}><Info size={16} /></button>
+    <p id="as-library-tip" role="tooltip" hidden={!open}>Drag a work onto the surface. For precise placement, select its image and open Position. Drag an installed work to move it.</p>
+  </div>
+}
+
 export default function LayoutEditor({ exhibition, surface, save, onSurface, onOverview, onPreview, onDetails, selected, onSelect, onEdit }: Props) {
   const [coords, setCoords] = useState(() => artworkPosition(exhibition.placements, selected, surface))
   const library = useRef<HTMLElement>(null)
@@ -48,6 +79,8 @@ export default function LayoutEditor({ exhibition, surface, save, onSurface, onO
   const { artworks, placements } = exhibition
   const items = artworks.filter(a => (a.mount || (a.medium === 'sculpture' ? 'floor' : 'wall')) === (surface === 'floor' ? 'floor' : 'wall'))
   const active = items.find(a => a.id === selected)
+  const dimensions = active ? [active.width, active.height] : []
+  if (active?.medium === 'sculpture' && active.depth) dimensions.push(active.depth)
   const placed = placements.find(p => p.artworkId === active?.id && !!active)
   const labels = placements.filter(p => !p.artworkId && p.surface === surface && p.text)
   function startDrag(transfer: DataTransfer, id: string) {
@@ -135,69 +168,73 @@ export default function LayoutEditor({ exhibition, surface, save, onSurface, onO
     </div>
     <aside className="as-inspector">
       <section className="as-library" ref={library} aria-labelledby="as-library-heading">
-        <h1 id="as-library-heading" tabIndex={-1}>Library</h1>
-        {!!items.length && <p className="as-note">Drag to place, or select a work and open Position.</p>}
+        <div className="as-library-heading"><h1 id="as-library-heading" tabIndex={-1}>Library</h1><LibraryHelp /></div>
         <div className="as-work-list">{items.map(work => {
           const installed = placements.find(p => p.artworkId === work.id)
           return <button key={work.id} className={'as-work-row' + (selected === work.id ? ' is-selected' : '')} aria-pressed={selected === work.id} draggable
             onDragStart={e => { startDrag(e.dataTransfer, installed?.id || work.id); select(work) }}
-            onClick={() => select(work)}><img src={work.image} alt="" /><span><strong>{work.title}</strong><small>{formatDimension(work.width)} × {formatDimension(work.height)} cm · {installed ? surfaceName(installed.surface) : 'In storage'}</small></span><GripVertical size={15} /></button>
+            onClick={() => select(work)}><img src={work.image} alt="" /><span><strong>{work.title}</strong><small>{installed ? surfaceName(installed.surface) : 'In storage'}</small></span></button>
         })}</div>
         {!items.length && <p className="as-note">No works assigned to this display type.</p>}
-        {active && <button type="button" className="as-link as-edit-selected" onClick={() => onEdit(active.id)}>Edit selected artwork</button>}
+        {active && <div className="as-selected-details">
+          <span>{dimensions.map(formatDimension).join(' × ')} cm</span>
+          <button type="button" className="as-link" aria-label="Edit selected artwork" onClick={() => onEdit(active.id)}>Edit artwork</button>
+        </div>}
       </section>
-      <label className="as-wall-control"><span>Wall</span>
-        <select aria-label="Editing surface" value={surface} onChange={e => onSurface(e.target.value as Surface)}>
-          {[...WALLS, 'floor' as const].map(s => <option key={s} value={s}>{surfaceName(s)}</option>)}
-        </select>
-      </label>
-      {surface !== 'floor' && <section className="as-inspector-section">
-        <h2><button type="button" className="as-disclosure" ref={textToggle} aria-expanded={textOpen} aria-controls="as-text-controls" onClick={() => {
-          setTextOpen(!textOpen)
-          if (textOpen) setDrawing(false)
-        }}>Text {textOpen ? <Minus size={15} /> : <Plus size={15} />}</button></h2>
-        <div id="as-text-controls" className="as-section-content" hidden={!textOpen}>
-          {labels.map(p => <button className="as-label-row" key={p.id} onClick={() => openBox(p)} draggable onDragStart={e => startDrag(e.dataTransfer, p.id)}><Type size={14} /><span>{p.text}</span><GripVertical size={14} /></button>)}
-          {!box && <div className="as-row">
-            {!drawing && <button className="as-quiet" onClick={() => newBox()}>Add museum label</button>}
-            <button className="as-link" aria-pressed={drawing} onClick={() => {
-              setDrawing(!drawing)
-              onSelect('')
-              setFeedback('')
-              setNotice('')
-            }}>{drawing ? 'Cancel drawing' : 'Draw label'}</button>
-          </div>}
-          {box && <form className="as-box-form" onSubmit={e => {
-            e.preventDefault()
-            if (!box.text.trim()) { setFeedback('Enter the label text.'); return }
-            if (storePlacement({ id: box.id, surface, x: Number(box.x), y: Number(box.y), width: Number(box.width), height: Number(box.height), text: box.text })) {
-              setBox(null)
-              setNotice('Label saved.')
-              textToggle.current?.focus()
-            }
-          }}>
-            <div>
-              <label htmlFor="as-label-text">Label text</label>
-              <textarea id="as-label-text" maxLength={2000} autoFocus required value={box.text} rows={3} onChange={e => setBox({ ...box, text: e.target.value })} />
-            </div>
-            <div className="as-pair">{(['x', 'y', 'width', 'height'] as const).map((k, i) => <label key={k}>{['From left', 'Above floor', 'Width', 'Height'][i]} (cm)<input required min={i > 1 ? 0.01 : undefined} step="any" type="number" value={box[k]} onChange={e => setBox({ ...box, [k]: e.target.value })} /></label>)}</div>
-            <div className="as-row"><button className="as-quiet">Save label</button><button className="as-icon" type="button" aria-label="Cancel label" onClick={() => { setBox(null); setFeedback(''); textToggle.current?.focus() }}><X size={16} /></button></div>
-            {labels.some(p => p.id === box.id) && <button className="as-link" type="button" onClick={() => { remove(box.id); textToggle.current?.focus() }}>Remove label</button>}
-          </form>}
-        </div>
-      </section>}
-      <section className="as-inspector-section">
-        <h2><button type="button" className="as-disclosure" aria-expanded={positionOpen} aria-controls="as-position-controls" onClick={() => setPositionOpen(!positionOpen)}>
-          Position {positionOpen ? <Minus size={15} /> : <Plus size={15} />}
-        </button></h2>
-        <div id="as-position-controls" className="as-section-content" hidden={!positionOpen}>
-          {active ? <form className="as-section-content" onSubmit={e => { e.preventDefault(); place(surface, Number(coords[0]), Number(coords[1]), active.id) }}>
-            <div className="as-pair">{[surface === 'floor' ? 'From west (cm)' : 'From left (cm)', surface === 'floor' ? 'From north (cm)' : 'Above floor (cm)'].map((label, i) => <label key={label}>{label}<input required type="number" step="any" value={coords[i]} onChange={e => setCoords(coords.map((v, n) => n === i ? e.target.value : v))} /></label>)}</div>
-            <button className="as-quiet">{placed ? 'Move artwork here' : 'Place artwork'}</button>
-            {placed && <button type="button" className="as-link" onClick={() => remove(placed.id)}>Return to storage</button>}
-          </form> : <p className="as-note">Select an artwork to enter its position.</p>}
-        </div>
-      </section>
+      <div className="as-layout-tools">
+        <label className="as-wall-control"><span>Surface</span>
+          <select aria-label="Editing surface" value={surface} onChange={e => onSurface(e.target.value as Surface)}>
+            {[...WALLS, 'floor' as const].map(s => <option key={s} value={s}>{surfaceName(s)}</option>)}
+          </select>
+        </label>
+        {surface !== 'floor' && <section className="as-inspector-section">
+          <h2><button type="button" className="as-disclosure" ref={textToggle} aria-expanded={textOpen} aria-controls="as-text-controls" onClick={() => {
+            setTextOpen(!textOpen)
+            if (textOpen) setDrawing(false)
+          }}>Text <ChevronDown size={14} /></button></h2>
+          <div id="as-text-controls" className="as-section-content" hidden={!textOpen}>
+            {labels.map(p => <button className="as-label-row" key={p.id} onClick={() => openBox(p)} draggable onDragStart={e => startDrag(e.dataTransfer, p.id)}><Type size={14} /><span>{p.text}</span></button>)}
+            {!box && <div className="as-row">
+              {!drawing && <button className="as-quiet" onClick={() => newBox()}>Add museum label</button>}
+              <button className="as-link" aria-pressed={drawing} onClick={() => {
+                setDrawing(!drawing)
+                onSelect('')
+                setFeedback('')
+                setNotice('')
+              }}>{drawing ? 'Cancel drawing' : 'Draw label'}</button>
+            </div>}
+            {box && <form className="as-box-form" onSubmit={e => {
+              e.preventDefault()
+              if (!box.text.trim()) { setFeedback('Enter the label text.'); return }
+              if (storePlacement({ id: box.id, surface, x: Number(box.x), y: Number(box.y), width: Number(box.width), height: Number(box.height), text: box.text })) {
+                setBox(null)
+                setNotice('Label saved.')
+                textToggle.current?.focus()
+              }
+            }}>
+              <div>
+                <label htmlFor="as-label-text">Label text</label>
+                <textarea id="as-label-text" maxLength={2000} autoFocus required value={box.text} rows={3} onChange={e => setBox({ ...box, text: e.target.value })} />
+              </div>
+              <div className="as-pair">{(['x', 'y', 'width', 'height'] as const).map((k, i) => <label key={k}>{['From left', 'Above floor', 'Width', 'Height'][i]} (cm)<input required min={i > 1 ? 0.01 : undefined} step="any" type="number" value={box[k]} onChange={e => setBox({ ...box, [k]: e.target.value })} /></label>)}</div>
+              <div className="as-row"><button className="as-quiet">Save label</button><button className="as-icon" type="button" aria-label="Cancel label" onClick={() => { setBox(null); setFeedback(''); textToggle.current?.focus() }}><X size={16} /></button></div>
+              {labels.some(p => p.id === box.id) && <button className="as-link" type="button" onClick={() => { remove(box.id); textToggle.current?.focus() }}>Remove label</button>}
+            </form>}
+          </div>
+        </section>}
+        <section className="as-inspector-section">
+          <h2><button type="button" className="as-disclosure" aria-expanded={positionOpen} aria-controls="as-position-controls" onClick={() => setPositionOpen(!positionOpen)}>
+            Position <ChevronDown size={14} />
+          </button></h2>
+          <div id="as-position-controls" className="as-section-content" hidden={!positionOpen}>
+            {active ? <form className="as-section-content" onSubmit={e => { e.preventDefault(); place(surface, Number(coords[0]), Number(coords[1]), active.id) }}>
+              <div className="as-pair">{[surface === 'floor' ? 'From west (cm)' : 'From left (cm)', surface === 'floor' ? 'From north (cm)' : 'Above floor (cm)'].map((label, i) => <label key={label}>{label}<input required type="number" step="any" value={coords[i]} onChange={e => setCoords(coords.map((v, n) => n === i ? e.target.value : v))} /></label>)}</div>
+              <button className="as-quiet">{placed ? 'Move artwork here' : 'Place artwork'}</button>
+              {placed && <button type="button" className="as-link" onClick={() => remove(placed.id)}>Return to storage</button>}
+            </form> : <p className="as-note">Select an artwork to enter its position.</p>}
+          </div>
+        </section>
+      </div>
       {notice && <p className="as-note" role="status">{notice}</p>}
       <button className="as-primary" onClick={onDetails}>Exhibition details<ArrowRight size={15} /></button>
     </aside>

@@ -4,7 +4,7 @@ import type { Artwork, Exhibition, RoomVersion } from '../core/types'
 import Gallery from '../gallery/Gallery'
 import ArtworkReview from './ArtworkReview'
 import { formatDimension, mediaNames, mediaTypes, type SaveChanges } from './shared'
-import CollectionRail from './CollectionRail'
+import CollectionGrid from './CollectionGrid'
 import './storage.css'
 
 // Keep the reference view in place while the artist types. The inspector opens
@@ -68,32 +68,34 @@ export default function StorageCollection({ exhibitions, onSave, canEdit, onBusy
   const multiple = shows.length > 1
   const dimensions = artwork && artwork.width > 0 && artwork.height > 0
     ? [artwork.width, artwork.height, ...(artwork.depth ? [artwork.depth] : [])].map(formatDimension).join(' × ') + ' cm' : ''
-  return <div className="as-room-page as-storage-page">
+  const details = <section className="as-storage-card">
+    <div className="as-storage-work" aria-live="polite">
+      <h1>{artwork ? artwork.title || 'Untitled artwork' : 'Artwork storage'}</h1>
+      <p className="as-note">{artwork ? [mediaNames[artwork.medium], dimensions, multiple && exhibition?.title].filter(Boolean).join(' · ')
+        : entries.length + (entries.length === 1 ? ' artwork' : ' artworks')}</p>
+    </div>
+    <label className="as-choose-work">Inspect artwork<select aria-label="Inspect artwork" value={selected ? multiple ? key : artwork?.id : ''}
+      onChange={event => {
+        const value = event.target.value
+        if (!value) collection()
+        else inspect(multiple ? value : entries.find(entry => entry.artwork.id === value)!.key)
+      }}>
+      <option value="">All artworks</option>
+      {shows.map(show => <optgroup key={show.id} label={show.title || 'Untitled exhibition'}>
+        {show.artworks.map(work => <option key={work.id} value={multiple ? JSON.stringify([show.id, work.id]) : work.id}>{work.title || 'Untitled artwork'}</option>)}</optgroup>)}
+    </select></label>
+    {(actions || (artwork && canEdit)) && <div className="as-actions">
+      {artwork && canEdit && <button className="as-quiet" onClick={() => setEditing(true)}>Edit artwork</button>}
+      {actions}</div>}
+  </section>
+  return <div className={artwork ? 'as-room-page as-storage-page' : 'as-storage-overview'}>
+    {!artwork && details}
     <div className="as-storage-view">
       {exhibition && artwork ? <>
         <Gallery key={exhibition.id} mode="storage" artworks={exhibition.artworks} placements={exhibition.placements} roomVersion={exhibition.roomVersion} activeArtworkId={artwork.id} />
         <div className="as-room-bar"><button className="as-chip" autoFocus onClick={collection}><ArrowLeft size={15} /> All artworks</button></div>
-      </> : <CollectionRail entries={entries} onInspect={inspect} returnTo={last} />}
+      </> : <CollectionGrid entries={entries} onInspect={inspect} returnTo={last} />}
     </div>
-    <section className="as-storage-card">
-      <div className="as-storage-work" aria-live="polite">
-        <h1>{artwork ? artwork.title || 'Untitled artwork' : 'Artwork storage'}</h1>
-        <p className="as-note">{artwork ? [mediaNames[artwork.medium], dimensions, multiple && exhibition?.title].filter(Boolean).join(' · ')
-          : entries.length + (entries.length === 1 ? ' artwork' : ' artworks')}</p>
-      </div>
-      <label className="as-choose-work">Inspect artwork<select aria-label="Inspect artwork" value={selected ? multiple ? key : artwork?.id : ''}
-        onChange={event => {
-          const value = event.target.value
-          if (!value) collection()
-          else inspect(multiple ? value : entries.find(entry => entry.artwork.id === value)!.key)
-        }}>
-        <option value="">All artworks</option>
-        {shows.map(show => <optgroup key={show.id} label={show.title || 'Untitled exhibition'}>
-          {show.artworks.map(work => <option key={work.id} value={multiple ? JSON.stringify([show.id, work.id]) : work.id}>{work.title || 'Untitled artwork'}</option>)}</optgroup>)}
-      </select></label>
-      {(actions || (artwork && canEdit)) && <div className="as-actions">
-        {artwork && canEdit && <button className="as-quiet" onClick={() => setEditing(true)}>Edit artwork</button>}
-        {actions}</div>}
-    </section>
+    {artwork && details}
   </div>
 }

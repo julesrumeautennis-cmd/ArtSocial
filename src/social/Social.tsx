@@ -55,23 +55,6 @@ export function AuthForm({ onDone }: { onDone?: () => void }) {
     </form><button className="social-text" disabled={busy} onClick={() => { setSignup(!signup); setMessage('') }}>{signup ? 'Back to sign in' : 'Create account'}</button>
   </section>
 }
-export function PasswordChange() {
-  const [message, setMessage] = useState('')
-  const [busy, setBusy] = useState(false)
-  async function change(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault()
-    const form = event.currentTarget
-    setBusy(true); setMessage('')
-    try {
-      const { error } = await socialClient().auth.updateUser({ password: String(new FormData(form).get('password')) })
-      if (error) throw error
-      form.reset(); setMessage('Password updated.')
-    } catch (e) { setMessage(failure(e)) } finally { setBusy(false) }
-  }
-  return <details className="social-password"><summary>Change password</summary><form onSubmit={change}>
-    <label>New password<input name="password" type="password" autoComplete="new-password" minLength={10} maxLength={128} required /></label>
-    <button disabled={busy}>Save password</button>{message && <span role="status">{message}</span>}</form></details>
-}
 export function People({ userId, onMessage }: { userId: string; onMessage: (id: string) => void }) {
   const [query, setQuery] = useState('')
   const [people, setPeople] = useState<Person[]>([])
