@@ -15,8 +15,16 @@ export const panes = LIGHT_HALL_GLASS.map(({ x, y, z, width: w, height: h, yaw, 
   const u = new THREE.Vector3(1, 0, 0).applyEuler(rotation),
     v = new THREE.Vector3(0, 1, 0).applyEuler(rotation)
   const color = new THREE.Color(glassColors[index])
+  const center = new THREE.Vector3(x, y, z)
+  const hangers = [-1, 1].map((sign) =>
+    center
+      .clone()
+      .addScaledVector(u, sign * (w / 2 - 0.1))
+      .addScaledVector(v, h / 2)
+  )
   return {
-    center: new THREE.Vector3(x, y, z),
+    center,
+    hangers,
     w,
     h,
     rotation,
@@ -220,11 +228,7 @@ export function suspendedGlass(
     const edge = e.mesh(new THREE.MeshBasicMaterial({ vertexColors: true, side: THREE.DoubleSide }))
     node.add(edge)
     fixtures.push(edge, pane)
-    for (const sign of [-1, 1]) {
-      const foot = p.center
-        .clone()
-        .addScaledVector(p.u, sign * (p.w / 2 - 0.1))
-        .addScaledVector(p.v, p.h / 2)
+    for (const foot of p.hangers) {
       const top = roofHeight(foot.x, foot.z)
       rect(steel, foot.x, (foot.y + top) / 2, foot.z, 0.004, top - foot.y, 0.004, 0x776d5e)
       rect(steel, foot.x, foot.y - 0.022, foot.z, 0.034, 0.078, 0.03, 0x978977)

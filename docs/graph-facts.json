@@ -15,7 +15,7 @@
       "file_type": "concept",
       "source_file": "docs/architecture.md",
       "source_location": "First release",
-      "summary": "Profile storage aggregates every work in the local exhibition copies. The studio scopes the same collection view to one exhibition. A selected work can be inspected and edited in its owning working copy.",
+      "summary": "Profile and Studio share a horizontal reserve of local works at three-quarter angles. Hover or focus fronts a work, dragging it rotates it, and swiping the floor or scrolling browses the collection. Inspecting or editing uses the owning exhibition copy.",
       "implementation": "src/studio/StorageCollection.tsx"
     },
     {
@@ -42,7 +42,7 @@
       "file_type": "concept",
       "source_file": "src/core/types.ts",
       "source_location": "ROOM and Placement",
-      "summary": "Dulwich Gallery, Light Hall and Garden Salon share a measured mounting envelope. Each version has its own glazing, architecture and visitor bounds. Room changes revalidate all existing placements.",
+      "summary": "Artists can choose Dulwich Gallery, Light Hall or Garden Salon as soon as they create a draft. The rooms share a measured mounting envelope with room-specific glazing and visitor bounds. Later changes revalidate all existing placements.",
       "implementation": "src/core/rooms.ts"
     },
     {
@@ -208,7 +208,7 @@
       "file_type": "concept",
       "source_file": "docs/architecture.md",
       "source_location": "Geometry and fidelity",
-      "summary": "The Shape of Light features a limestone hall with clerestories, amber glass and a Museumplein facade.",
+      "summary": "The Shape of Light has coursed sandstone with recessed joints and a dressed portal. Cast concrete roof members and framed clerestories direct daylight past amber glass. The west facade looks onto Museumplein.",
       "implementation": "src/gallery/lightHall/index.ts"
     },
     {

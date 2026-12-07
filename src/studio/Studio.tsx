@@ -117,6 +117,8 @@ function WorkspaceView({ exhibition, onSave, onPublish, onExit }: StudioProps) {
           {stage === 'start' && <div className="as-step-columns">
             <h1>Create an<br /><em>exhibition.</em></h1>
             <div className="as-step-action"><p className="as-lede">Bring your artworks into the gallery, arrange them at scale, and open the doors to visitors.</p>
+              {roomChoice}
+              {error && <p className="as-error" role="alert">{error}</p>}
               <button className="as-primary" onClick={() => go('materials')}>Start exhibition<ArrowRight size={17} /></button></div>
           </div>}
           {stage === 'materials' && <div className="as-step-columns"><div><h1>What will you<br /><em>exhibit?</em></h1>

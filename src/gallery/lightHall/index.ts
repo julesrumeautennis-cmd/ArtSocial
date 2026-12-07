@@ -2,38 +2,15 @@ import * as THREE from 'three'
 import type { RoomBuild, RoomBuildOptions } from '../roomContract'
 import type { Wall } from '../../core/types'
 import { box, D, H, plasterZ, W, wallAngle } from '../space'
-import { Faces, type V3 } from '../museumGeometry'
+import { Faces } from '../museumGeometry'
+import { dressedPier, dressedWall, portal, stoneReveal } from './masonry'
+import { roof, roofHeight } from './roof'
 import { polishedFloor } from './polish'
 import { ashlar, surfaceMaterials } from './stone'
 import { curtain, hallExterior, sunward, suspendedGlass, westEnd } from './glazing'
 
 const east = W / 2 - plasterZ,
   side = D / 2 - plasterZ
-const pitch = (east - westEnd) / 6
-const skew = -0.68,
-  roofTop = 7.82,
-  ribWidth = 1.87,
-  easternLip = 6.98
-const soffit = [
-  [0, roofTop - 0.2, 0.36],
-  [0.4, roofTop - 0.51, 0.65],
-  [ribWidth - 0.045, easternLip - 0.68, 1.02],
-  [ribWidth, easternLip - 0.635, 1.02],
-  [ribWidth, easternLip, 0],
-  [0, roofTop, 0],
-]
-function bearing(z: number) {
-  return Math.max(0, (Math.abs(z) - side + 1.15) / 1.15)
-}
-function roofHeight(x: number, z: number) {
-  const px = THREE.MathUtils.euclideanModulo(x - westEnd - skew * z, pitch)
-  if (px >= ribWidth)
-    return easternLip + ((roofTop - easternLip) * (px - ribWidth)) / (pitch - ribWidth) - 0.085 * z
-  const i = px < 0.4 ? 0 : px < ribWidth - 0.045 ? 1 : 2
-  const [a, y, h] = soffit[i],
-    [b, yy, hh] = soffit[i + 1]
-  return THREE.MathUtils.lerp(y - h * bearing(z), yy - hh * bearing(z), (px - a) / (b - a)) - 0.085 * z
-}
 function lights(scene: THREE.Scene, visit: boolean) {
   scene.add(new THREE.HemisphereLight(0xfff6e8, 0xdac3af, visit ? 1.34 : 2.05))
   const sun = new THREE.DirectionalLight(0xffdea9, visit ? 4.4 : 1.32)
@@ -59,112 +36,6 @@ function lights(scene: THREE.Scene, visit: boolean) {
     scene.add(bounce, bounce.target)
   }
 }
-function roof(scene: THREE.Scene, stone: THREE.Material, metal: THREE.Material) {
-  const f = new Faces(),
-    rails = new Faces(),
-    lights = new Faces()
-  // Parallel folded ribs cross the room diagonally and are cut at the four
-  // façades. The bands of insulated roof glass occupy the gaps between ribs.
-  function strip(
-    target: Faces,
-    start: number,
-    a: number[],
-    b: number[],
-    z0: number,
-    z1: number,
-    color: THREE.Color
-  ) {
-    const at = (p: number[], z: number): V3 => [
-      start + p[0] + skew * z,
-      p[1] - 0.085 * z - (p[2] || 0) * bearing(z),
-      z,
-    ]
-    let poly = [at(a, z0), at(b, z0), at(b, z1), at(a, z1)]
-    for (const [edge, sign] of [
-      [westEnd - 0.075, 1],
-      [east + 0.03, -1],
-    ]) {
-      const result: V3[] = []
-      for (let k = 0; k < poly.length; k++) {
-        const u = poly[k],
-          v = poly[(k + 1) % poly.length]
-        const inside = sign * (u[0] - edge) >= 0,
-          next = sign * (v[0] - edge) >= 0
-        if (inside) result.push(u)
-        if (inside !== next) {
-          const t = (edge - u[0]) / (v[0] - u[0])
-          result.push([edge, u[1] + t * (v[1] - u[1]), u[2] + t * (v[2] - u[2])])
-        }
-      }
-      poly = result
-    }
-    for (let i = 1; i < poly.length - 1; i++) {
-      const corners = [poly[0], poly[i], poly[i + 1], poly[i + 1]]
-      target.quad(
-        corners[0],
-        corners[1],
-        corners[2],
-        corners[3],
-        color,
-        corners.map((p) => [(p[0] + p[1]) * 0.61, p[2] * 0.62])
-      )
-    }
-  }
-  for (let i = -2; i < 8; i++) {
-    const x = westEnd + i * pitch
-    const sections = [-side, -side + 1.15, side - 1.15, side]
-    for (let j = 0; j < soffit.length; j++) {
-      const shade = new THREE.Color().setScalar([0.88, 1.03, 1.08, 0.88, 0.93, 0.77][j])
-      for (let k = 0; k < sections.length - 1; k++)
-        strip(f, x, soffit[j], soffit[(j + 1) % soffit.length], sections[k], sections[k + 1], shade)
-    }
-    strip(
-      lights,
-      x,
-      [ribWidth, easternLip - 0.032],
-      [pitch, roofTop - 0.032],
-      -side,
-      side,
-      new THREE.Color(0xffffff)
-    )
-    const alloy = new THREE.Color(0x857767)
-    for (let j = 0; j <= 8; j++) {
-      const z = -side + (j * (2 * side)) / 8
-      strip(rails, x, [ribWidth, easternLip - 0.065], [pitch, roofTop - 0.065], z - 0.022, z + 0.022, alloy)
-      strip(rails, x, [ribWidth, easternLip - 0.11], [pitch, roofTop - 0.11], z - 0.012, z + 0.012, alloy)
-    }
-    strip(
-      rails,
-      x,
-      [ribWidth - 0.016, easternLip - 0.08],
-      [ribWidth + 0.038, easternLip - 0.08],
-      -side,
-      side,
-      alloy
-    )
-    strip(rails, x, [pitch - 0.05, roofTop - 0.08], [pitch, roofTop - 0.08], -side, side, alloy)
-  }
-  const block = f.mesh(stone),
-    steel = rails.mesh(metal)
-  const glazing = lights.mesh(
-    new THREE.MeshBasicMaterial({
-      color: 0xfff1d3,
-      transparent: true,
-      opacity: 0.52,
-      side: THREE.DoubleSide,
-      forceSinglePass: true,
-      depthWrite: false,
-    })
-  )
-  for (const m of [block, steel]) {
-    m.castShadow = true
-    m.receiveShadow = true
-    scene.add(m)
-  }
-  scene.add(glazing)
-  return [block, steel, glazing]
-}
-
 export function buildLightHall(scene: THREE.Scene, options: RoomBuildOptions): RoomBuild {
   const { mode, wall, manager } = options
   const visit = mode === 'visit',
@@ -242,7 +113,8 @@ export function buildLightHall(scene: THREE.Scene, options: RoomBuildOptions): R
     const half = n || s ? east : side,
       height = visit ? 8.44 : H
     const f = new Faces()
-    ashlar(f, [-half, 0, plasterZ], [half * 2, 0, 0], [0, height, 0], n || s ? 8 : 6, visit ? 10 : 5)
+    const northStart = n ? westEnd - 0.08 : undefined
+    dressedWall(f, -half, half, height, n ? 21 : s ? 302 : 609, northStart)
     surface(g, name, f, overview ? makeStone() : finish)
     const base = box(g, bronze, 2 * half, 0.012, 0.013, 0, 0.023, plasterZ + 0.007)
     room.barriers.push(base)
@@ -250,19 +122,9 @@ export function buildLightHall(scene: THREE.Scene, options: RoomBuildOptions): R
     // portal here lies wholly beyond the twelve metres available to artists.
     if (n && !elevation) {
       const ext = new Faces(),
-        left = westEnd - 0.08,
-        right = -east,
-        portalL = -8.54,
-        portalR = -6.91,
-        head = 3.02
-      ashlar(ext, [left, 0, plasterZ], [portalL - left, 0, 0], [0, height, 0], 1, 9)
-      ashlar(ext, [portalR, 0, plasterZ], [right - portalR, 0, 0], [0, height, 0], 1, 9)
-      ashlar(ext, [portalL, head, plasterZ], [portalR - portalL, 0, 0], [0, height - head, 0], 1, 6)
-      const depth = 1.34
-      ashlar(ext, [portalL, 0, plasterZ - depth], [0, 0, depth], [0, head, 0], 1, 4, 0.78)
-      ashlar(ext, [portalR, 0, plasterZ], [0, 0, -depth], [0, head, 0], 1, 4, 0.82)
-      ashlar(ext, [portalL, head, plasterZ - depth], [portalR - portalL, 0, 0], [0, 0, depth], 1, 1, 0.72)
-      ashlar(ext, [portalL, 0, plasterZ], [portalR - portalL, 0, 0], [0, 0, -depth], 1, 1, 0.81)
+        { left: portalL, right: portalR, head, depth } = portal
+      dressedWall(ext, westEnd - 0.08, -east, height, 21, northStart)
+      stoneReveal(ext, 21)
       const m = ext.mesh(finish)
       m.castShadow = true
       m.receiveShadow = true
@@ -309,9 +171,7 @@ export function buildLightHall(scene: THREE.Scene, options: RoomBuildOptions): R
           w = 0.49,
           front = 0.014,
           back = plasterZ - 0.37
-        ashlar(pier, [cx - w / 2, 0, front], [w, 0, 0], [0, height, 0], 1, 8, 0.92)
-        ashlar(pier, [cx - w / 2, 0, back], [0, 0, front - back], [0, height, 0], 1, 8, 0.86)
-        ashlar(pier, [cx + w / 2, 0, front], [0, 0, back - front], [0, height, 0], 1, 8, 0.94)
+        dressedPier(pier, cx, w, front, back, height, cx * 67)
         const m = pier.mesh(finish)
         m.castShadow = true
         m.receiveShadow = true

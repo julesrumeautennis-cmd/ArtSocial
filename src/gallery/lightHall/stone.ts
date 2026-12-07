@@ -1,19 +1,12 @@
 import * as THREE from 'three'
 import { Faces, type V3, type UV } from '../museumGeometry'
+import { roofAmbient } from './roof'
+import { stoneUV } from './masonry'
 import { glassUniforms, rayCode, westEnd } from './glazing'
 
 // A slab's field and its narrow arris meet edge-to-edge. The orientation and
 // cut through the travertine vary from slab to slab while the map stays at metre scale.
-export function ashlar(
-  f: Faces,
-  origin: V3,
-  u: V3,
-  v: V3,
-  cols: number,
-  rows: number,
-  value = 1,
-  floor = false
-) {
+export function ashlar(f: Faces, origin: V3, u: V3, v: V3, cols: number, rows: number, value = 1, floor = false) {
   const lu = Math.hypot(...u),
     lv = Math.hypot(...v)
   const normal = new THREE.Vector3(...u).cross(new THREE.Vector3(...v)).normalize()
@@ -44,15 +37,12 @@ export function ashlar(
             const angle = [-0.32, 1.42, 0.17, 0.79][cell % 4],
               a = Math.cos(angle),
               b = Math.sin(angle)
-            return [
-              (s * lu * a + t * lv * b) / 1.65 + random * 6,
-              (t * lv * a - s * lu * b) / 1.65 + salt * 0.015,
-            ]
+            return [(s * lu * a + t * lv * b) / 1.65 + random * 6, (t * lv * a - s * lu * b) / 1.65 + salt * 0.015]
           }
-          // Choose an individual limestone block from the six-by-six scanned atlas.
+          // Ancillary stones use the same dressed faces as the masonry.
           const px = random > 0.5 ? 1 - (s - x) / w : (s - x) / w,
             py = (t - y) / h
-          return [((cell % 6) + 0.026 + px * 0.948) / 6, (Math.floor(cell / 6) + 0.026 + py * 0.948) / 6]
+          return stoneUV(cell % 12, px, py)
         })
       const outer = coords(0),
         inner = coords(0.0026)
@@ -78,7 +68,7 @@ export function surfaceMaterials(manager: THREE.LoadingManager, sky?: THREE.Text
   const tex = (file: string, srgb = false) => {
     const cached = textures.get(file)
     if (cached) return cached
-    const source = file === 'limestone' && matchMedia('(pointer: coarse)').matches ? 'limestone-mobile' : file
+    const source = file === 'sandstone' && matchMedia('(pointer: coarse)').matches ? 'sandstone-mobile' : file
     const t = new THREE.TextureLoader(manager).load(
       import.meta.env.BASE_URL + 'gallery/light-hall/' + source + '.webp'
     )
@@ -88,14 +78,14 @@ export function surfaceMaterials(manager: THREE.LoadingManager, sky?: THREE.Text
     t.anisotropy = 4
     return t
   }
-  return (kind: 'limestone' | 'travertine' | 'soffit' = 'limestone') => {
+  return (kind: 'sandstone' | 'travertine' | 'soffit' = 'sandstone') => {
     const floor = kind === 'travertine'
     const material = new THREE.MeshStandardMaterial({
       map: tex(kind, true),
       normalMap: tex(kind + '-normal'),
-      normalScale: new THREE.Vector2(0.44, 0.44),
+      normalScale: new THREE.Vector2().setScalar(floor ? 0.44 : kind === 'soffit' ? 0.7 : 0.78),
       roughnessMap: kind === 'soffit' ? null : tex(kind + '-roughness'),
-      roughness: floor ? 0.55 : 0.88,
+      roughness: floor ? 0.55 : 0.95,
       metalness: 0,
       vertexColors: true,
       side: THREE.DoubleSide,
@@ -114,9 +104,31 @@ export function surfaceMaterials(manager: THREE.LoadingManager, sky?: THREE.Text
         '#include <map_fragment>',
         `
         vec3 mineral=texture2D(map,vMapUv).rgb;
-        diffuseColor.rgb*=vec3(${floor ? '0.29,0.237,0.165' : kind === 'soffit' ? '0.320,0.255,0.18' : '0.345,0.312,0.257'})+mineral*${floor ? '.37' : kind === 'soffit' ? '.78' : '.65'};
+        diffuseColor.rgb*=vec3(${floor ? '0.29,0.237,0.165' : kind === 'soffit' ? '0.047,0.045,0.039' : '0.112,0.105,0.096'})+mineral*${floor ? '.37' : kind === 'soffit' ? 'vec3(1.68,1.59,1.48)' : '.90'};
       `
       )
+      if (kind === 'soffit') {
+        shader.fragmentShader = shader.fragmentShader.replace(
+          '#include <color_fragment>',
+          `#include <color_fragment>
+          // Ghosts of 2.4 × 1.2 m form-ply sheets on the precast folds.
+          // Integrate the very narrow fin over the screen pixel at a distance.
+          vec2 form=vMapUv*2.75;
+          form.x+=float(mod(floor(form.y/1.2),2.))*1.2;
+          vec2 span=vec2(2.4,1.2);
+          vec2 d=abs(fract(form/span+.5)-.5)*span;
+          vec2 pixel=max(fwidth(vMapUv*2.75),vec2(.0012));
+          vec2 mark=(1.-smoothstep(vec2(0.),pixel*.68+.0022,d))*min(vec2(1.),.0048/pixel);
+          diffuseColor.rgb*=1.-.34*max(mark.x,mark.y);
+          `
+        )
+      }
+      if (kind === 'sandstone') {
+        shader.fragmentShader = shader.fragmentShader.replace(
+          '#include <roughnessmap_fragment>',
+          '#include <roughnessmap_fragment>\nroughnessFactor = .79 + .18 * roughnessFactor;'
+        )
+      }
       if (!sky) return
       Object.assign(shader.uniforms, glassUniforms())
       shader.fragmentShader = shader.fragmentShader.replace(
@@ -126,6 +138,7 @@ export function surfaceMaterials(manager: THREE.LoadingManager, sky?: THREE.Text
         float nearSide=exp(-abs(abs(hallPoint.z)-4.31)/.25);
         float nearEnd=exp(-min(abs(hallPoint.x-6.06),abs(hallPoint.x-(${westEnd.toFixed(3)})))/.32);
         reflectedLight.indirectDiffuse *= 1.-.29*nearFloor*max(nearSide,nearEnd)-.13*nearSide*nearEnd;
+        ${kind === 'soffit' ? roofAmbient : ''}
         reflectedLight.directDiffuse*=filteredRay(hallPoint,toSun,.028,55.);
       `
       )
